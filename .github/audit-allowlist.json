@@ -1,0 +1,8 @@
+[
+    {
+        "id": "GHSA-6jcc-5g8w-32mx",
+        "package": "i18next",
+        "reason": "Needs untrusted data in addResourceBundle(lng, ns, data, deep=true, overwrite=true). Neither the engine nor src/ calls it; i18next only ever sees the locale JSON bundled with the engine, and the shim fixes the language to 'en'. The fix is i18next 26.3.4, two majors past what the engine declares, so it comes with the submodule: upstream PR obsidian-tasks-group/obsidian-tasks#4159.",
+        "recheck": "2027-01-15"
+    }
+]

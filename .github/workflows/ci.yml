@@ -11,12 +11,17 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
+  # Weekly, for the audit job alone: a new advisory or a lapsed recheck date
+  # in .github/audit-allowlist.json should not wait for the next push.
+  schedule:
+    - cron: '17 6 * * 1'
 
 permissions:
   contents: read
 
 jobs:
   test:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -56,6 +61,9 @@ jobs:
   # runtime dependencies are there because the engine needs them, at the
   # versions it needs, so an advisory is a finding to look at — not something
   # to fix on a deadline by moving a dependency out from under the engine.
+  # One that has been looked at and does not reach this server goes into
+  # .github/audit-allowlist.json, with its reason and a recheck date, so the
+  # job stays green until the next finding instead of red for weeks.
   # A separate job, so it neither runs once per Node version nor becomes one
   # of the required checks on main.
   audit:
@@ -68,5 +76,5 @@ jobs:
         with:
           node-version: '24'
 
-      - name: npm audit (runtime dependencies)
-        run: npm audit --omit=dev
+      - name: npm audit (runtime dependencies), minus assessed advisories
+        run: node scripts/audit.mjs

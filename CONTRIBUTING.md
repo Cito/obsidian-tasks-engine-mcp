@@ -142,6 +142,13 @@ change into ours by hand, and into the `ignore` list in
 `.github/dependabot.yml` — those dependencies are the engine's, so Dependabot
 leaves them alone and only the submodule moves them.
 
+The same goes for an advisory in one of them that the fix would need a
+version upstream has not moved to yet. If it cannot reach this server, it
+goes into `.github/audit-allowlist.json` with the reason and a recheck date
+at most 92 days ahead; `npm run audit` (and the CI job of that name) fails on
+anything else, on a lapsed date, and on an entry that no longer matches — so
+the bump that brings the fix also removes the entry.
+
 If the bump crosses a release, `npm test` fails until the version named in
 the README matches the submodule again. That is deliberate: the README says
 what the code was tested against, and a stale claim there is worse than
