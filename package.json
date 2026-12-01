@@ -31,7 +31,8 @@
     "serve": "npm run build && node dist/server.js",
     "test": "npm run typecheck && npm run lint && npm run build && node dist/selftest.js && node dist/conformance.js && node scripts/mcp-smoke.mjs && node scripts/mcp-smoke.mjs --http",
     "conformance": "npm run build && node dist/conformance.js",
-    "check": "npm run build && node dist/cli.js --check"
+    "check": "npm run build && node dist/cli.js --check",
+    "audit": "node scripts/audit.mjs"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.7.6",

@@ -33,7 +33,9 @@ updates:
       # They move with the submodule, when upstream moves them — never on
       # their own, because a green test run does not prove the engine works
       # against a version it was never written for. Advisories in them still
-      # surface through the `audit` job in CI.
+      # surface through the `audit` job in CI; one that cannot reach this
+      # server waits in .github/audit-allowlist.json until the submodule
+      # brings the fix.
       - dependency-name: '@floating-ui/dom'
       - dependency-name: async-mutex
       - dependency-name: boon-js
