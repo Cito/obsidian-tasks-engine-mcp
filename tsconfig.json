@@ -24,8 +24,14 @@
         // The same alias the build applies: everything the engine imports from
         // 'obsidian' comes from the shim. Without this the checker resolves
         // nothing and every vendor import is an error.
+        //
+        // The engine imports its own modules by bare path ('Task/Task',
+        // 'lib/RegExpTools'), resolved by the same mapping in its tsconfig.
+        // esbuild reads that one for vendor files; the checker only reads
+        // this one, so it has to repeat the mapping.
         "paths": {
-            "obsidian": ["./src/obsidian-shim.ts"]
+            "obsidian": ["./src/obsidian-shim.ts"],
+            "*": ["./vendor/obsidian-tasks/src/*"]
         }
     },
     "include": ["src/**/*.ts", "tests/**/*.ts"]
