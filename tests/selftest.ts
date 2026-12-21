@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { runQuery, type QueryOutcome } from '../src/engine';
+import { runQuery, withoutSortKey, type QueryOutcome } from '../src/engine';
 import { checkVault, RULES } from '../src/invariants';
 
 // The build output lives in dist/, so go one level up from the bundle.
@@ -140,6 +140,46 @@ console.log('\nColumn views and group counts');
     check('show group count adds the count to the heading', /^#### .+ \(\d+ tasks?\)$/m.test(counted.markdown), counted.markdown);
     const uncounted = await ask('path includes Tree\nnot done\ngroup by filename');
     check('without it the heading has none', !/\(\d+ tasks?\)/.test(uncounted.markdown), uncounted.markdown);
+}
+
+console.log('\nGroup headings as Obsidian displays them');
+{
+    // The engine puts a sort key in front of some group names as an Obsidian
+    // comment (`%%2%%TODO`); Obsidian hides it, and so do we. The order it
+    // stood for stays: TODO, DONE, CANCELLED is not alphabetical.
+    const byType = await ask('group by status.type\nshow group count');
+    const headings = byType.markdown.split('\n').filter((line) => /^#{4,6} /.test(line));
+    check(
+        'no group heading starts with a sort key',
+        headings.length > 0 && headings.every((line) => !/^#{4,6} %%/.test(line)),
+        headings.join(' | '),
+    );
+    check(
+        'the groups keep the order the key stood for',
+        headings.map((line) => line.replace(/^#+ | \(.*$/g, '')).join(', ') === 'TODO, DONE, CANCELLED',
+        headings.join(' | '),
+    );
+    const byPriority = await ask('not done\ngroup by priority\nshow group count');
+    check(
+        'a priority group reads as Obsidian shows it, count included',
+        /^#### Normal priority \(\d+ tasks?\)$/m.test(byPriority.markdown),
+        byPriority.markdown.slice(0, 200),
+    );
+
+    // Only a closed comment at the very start is the engine's key. Anything
+    // else is the vault's own text, and stays — when unsure, show rather than
+    // hide.
+    for (const [name, expected] of [
+        ['%%1%%High priority', 'High priority'],
+        ['%%0%% Invalid due date', 'Invalid due date'],
+        ['%%draft%% Plan', 'Plan'],
+        ['Mid %%x%% dle', 'Mid %%x%% dle'],
+        ['Unclosed %% here', 'Unclosed %% here'],
+        ['%%only', '%%only'],
+        ['[[%%a%% file]]', '[[%%a%% file]]'],
+    ]) {
+        check(`'${name}' comes out as '${expected}'`, withoutSortKey(name) === expected, withoutSortKey(name));
+    }
 }
 
 console.log('\nTab indentation');

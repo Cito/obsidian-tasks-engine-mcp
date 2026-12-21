@@ -24,6 +24,7 @@ import type { QueryResult } from '../vendor/obsidian-tasks/src/Query/QueryResult
 import { TasksFile } from '../vendor/obsidian-tasks/src/Scripting/TasksFile';
 import { MarkdownQueryResultsRenderer } from '../vendor/obsidian-tasks/src/Renderer/MarkdownQueryResultsRenderer';
 import { State } from '../vendor/obsidian-tasks/src/Obsidian/Cache';
+import { GroupDisplayHeading } from '../vendor/obsidian-tasks/src/Query/Group/GroupDisplayHeading';
 import type { Task } from '../vendor/obsidian-tasks/src/Task/Task';
 
 import { applyVaultSettings, type AppliedSettings, type EngineOptions } from './settings';
@@ -211,9 +212,33 @@ function explain(source: string): string {
  * is free of Obsidian dependencies.
  */
 async function renderMarkdown(source: string, query: Query, result: QueryResult): Promise<string> {
-    const renderer = new MarkdownQueryResultsRenderer(source, noQueryFile, query);
+    const renderer = new HeadingsAsDisplayed(source, noQueryFile, query);
     await renderer.renderQuery(State.Warm, result);
     return renderer.markdown;
+}
+
+/**
+ * The plugin orders groups by their name and, where the name alone would sort
+ * wrongly, puts a sort key in front of it as an Obsidian comment:
+ * `%%1%%High priority`, `%%0%% Invalid due date`. Obsidian renders the heading
+ * as Markdown and so never shows the key; the plugin's Markdown renderer
+ * writes it out. Here it is taken off again — the heading reads as Obsidian
+ * displays it, and the order the key stood for is the order of the groups.
+ *
+ * Only a closed comment at the very start is removed. Anything else in a
+ * heading — a `%%` further in, an unclosed one — is the vault's text and stays.
+ */
+export function withoutSortKey(groupName: string): string {
+    return groupName.replace(/^%%.*?%%\s*/, '');
+}
+
+class HeadingsAsDisplayed extends MarkdownQueryResultsRenderer {
+    protected override addGroupHeading(group: GroupDisplayHeading, groupTaskCountText: string): Promise<void> {
+        return super.addGroupHeading(
+            new GroupDisplayHeading(group.nestingLevel, withoutSortKey(group.displayName), group.property),
+            groupTaskCountText,
+        );
+    }
 }
 
 /**
