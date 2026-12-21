@@ -76,7 +76,12 @@ export function findMarkdownFiles(root: string, vaultRoot: string = root): WalkR
     const problems: string[] = [];
     let boundary: string;
     try {
-        boundary = realpathSync(root);
+        // `.native` everywhere in the walk: it asks the operating system,
+        // which spells a path as the disk does. The JavaScript fallback keeps
+        // the letter case it was given, so on macOS and Windows a root named
+        // `/users/me/vault` and a link resolved to `/Users/me/Vault/…` no
+        // longer compare as inside — every link was then "leading out".
+        boundary = realpathSync.native(root);
     } catch (error) {
         const where = vaultRelative(root, vaultRoot);
         return { files, problems: [`${where}: ${describeProblem(error)} — this directory was skipped.`] };
@@ -124,7 +129,7 @@ function walk(dir: string, state: Walk): void {
         let target = path;
         if (isLink) {
             try {
-                target = realpathSync(path);
+                target = realpathSync.native(path);
             } catch (error) {
                 // A broken link, or one whose target cannot be looked at.
                 report(path, `${describeProblem(error)} — this link was skipped.`);
@@ -147,7 +152,7 @@ function walk(dir: string, state: Walk): void {
         if (isDirectory) {
             let real: string;
             try {
-                real = isLink ? target : realpathSync(path);
+                real = isLink ? target : realpathSync.native(path);
             } catch (error) {
                 report(path, `${describeProblem(error)} — this directory was skipped.`);
                 continue;
