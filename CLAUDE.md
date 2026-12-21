@@ -16,7 +16,10 @@ where the existing servers failed.
 **The result is what Obsidian renders for the same block.** The server is a
 replacement for a `tasks` query block, made readable for a language model:
 the tasks Obsidian would show, in the plugin's own Markdown — nothing
-filtered out afterwards, nothing trimmed or reordered. The explanation, the
+filtered out afterwards, nothing trimmed or reordered. What Obsidian hides
+from the reader is hidden here too: the global filter where the vault says
+so, and the sort key the engine puts in front of a group heading as a
+`%%comment%%` (`withoutSortKey()` in `src/engine.ts`). The explanation, the
 settings and the `<vault-content>` fence go *around* that result, never into
 it. Where faithful rendering shows more than a caller might expect (the
 whole subtree under `show tree`), the behaviour is documented, not changed.
