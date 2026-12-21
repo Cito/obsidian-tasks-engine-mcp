@@ -288,6 +288,9 @@ args = ["-y", "obsidian-tasks-engine-mcp@0.2.0", "-root", "/path/to/vault"]
   `"C:\\Users\\you\\Vault"` — or written as a forward slash,
   `"C:/Users/you/Vault"`. A single `\` is a syntax error, and the app will not
   start the server.
+- **In PowerShell**, typing `npx` may fail with "running scripts is disabled
+  on this system": PowerShell blocks npm's script wrappers by default. Type
+  `npx.cmd` instead, or use the Command Prompt. Apps are not affected.
 - If an app reports that it cannot find `npx` although a terminal can, and a
   restart did not help, write `"command": "cmd"` with
   `"args": ["/c", "npx", "-y", "obsidian-tasks-engine-mcp@0.2.0", "-root", …]`.

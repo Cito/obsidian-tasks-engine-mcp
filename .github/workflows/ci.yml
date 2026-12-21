@@ -88,9 +88,11 @@ jobs:
   # The same suite on macOS and Windows. Those are where a vault usually
   # lives, and where the path boundary meets a file system that ignores case,
   # junctions, drive letters and CRLF checkouts. A job of its own so the names
-  # of the Linux checks above, which main requires, stay as they are. Node 22
-  # only: the oldest supported version is the one most likely to differ, and
-  # the newer ones are covered on Linux.
+  # of the Linux checks above, which main requires, stay as they are. Node 22,
+  # the oldest supported version and the one most likely to differ; on Windows
+  # also the newest, because its npm (11) runs `npx` differently from Node 22's
+  # npm 10 — a Windows user on Node 26 found `npx` with a package file
+  # failing where CI had passed.
   platforms:
     if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
@@ -102,6 +104,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
+        node: ['22']
+        include:
+          - os: windows-latest
+            node: '26'
     defaults:
       run:
         shell: bash
@@ -143,7 +149,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node }}
           cache: npm
 
       - run: npm ci

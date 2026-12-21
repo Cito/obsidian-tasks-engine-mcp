@@ -116,6 +116,21 @@ try {
         `exit ${shown.status}: ${shown.stdout}${shown.stderr}`,
     );
 
+    // And as a person types it: `npx`, with the tarball named relative to
+    // the current folder. npm 11 on Windows was seen to fail this with exit
+    // code 128 and no message while `npm exec` with a full path passed.
+    const npxCli = join(dirname(npmCli), 'npx-cli.js');
+    const typed = spawnSync(
+        process.execPath,
+        [npxCli, '--cache', cache, '-y', `--package=./${info.filename}`, source.name, '--version'],
+        { cwd: work, encoding: 'utf8' },
+    );
+    check(
+        'npx with the package file answers --version',
+        typed.status === 0 && typed.stdout.includes(`${source.name} ${source.version}`),
+        `exit ${typed.status}: ${typed.stdout}${typed.stderr}`,
+    );
+
     console.log('\nThe MCP layer, from the installed copy');
     const smoke = spawnSync(
         process.execPath,
