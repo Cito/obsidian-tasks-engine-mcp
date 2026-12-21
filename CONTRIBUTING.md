@@ -253,13 +253,16 @@ workflow refuses a tag that is unsigned, unverified by GitHub, or not on
    while they differ), merged to `main`. Release notes ready.
 2. `git tag -s vX.Y.Z -m "vX.Y.Z"` on that commit, `git push origin vX.Y.Z`.
 3. The workflow checks the tag and that it matches `package.json`, runs the
-   whole suite and the package test again, and publishes exactly the tarball
-   that test passed — from a second job that installs and runs nothing else,
-   so that no development package can publish. It uses npm's trusted
-   publishing, so no token is stored anywhere (the very first publish, before
-   the package existed on npm, needed a temporary one), and provenance, which
-   ties each version on npm to the commit and the workflow run that built it.
-4. Once the package is on npm, the release page:
+   whole suite and the package test again, and stages exactly the tarball
+   that test passed — from a second job in the GitHub environment `npm`
+   (`v*` tags only) that installs and runs nothing else, so that no
+   development package can publish. It uses npm's trusted publishing, so no
+   token is stored anywhere (the very first publish, before the package
+   existed on npm, needed a temporary one), and provenance, which ties each
+   version on npm to the commit and the workflow run that built it.
+4. On npmjs.com, approve the staged version with your second factor. Only
+   then is it published; until then nothing is installable.
+5. Once the package is on npm, the release page:
    `gh release create vX.Y.Z --verify-tag --title vX.Y.Z --notes-file …`.
    It has to be the latest release, because `gh skill install` takes the
    skill from there — until it exists, the README's skill command installs
