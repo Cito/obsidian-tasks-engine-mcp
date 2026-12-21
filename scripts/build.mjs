@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -11,8 +11,24 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // time: dist/ is a bundle and has no package.json beside it.
 const { version, engines } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
 
-// And the engine's, for `--version`: a bug report should name both.
-const engineVersion = JSON.parse(readFileSync(resolve(root, 'vendor/obsidian-tasks/package.json'), 'utf8')).version;
+// The engine is a submodule, and the one way this build fails for newcomers
+// is without it: a plain `git clone`, a ZIP download, or — on Windows without
+// long paths — a checkout that stopped halfway. Say so, and how to fix it,
+// instead of leaving a missing-file error to be deciphered.
+const engineDir = resolve(root, 'vendor/obsidian-tasks');
+if (!existsSync(resolve(engineDir, 'package.json')) || !existsSync(resolve(engineDir, 'src/Query/Query.ts'))) {
+    console.error(
+        'The engine is missing: vendor/obsidian-tasks is empty or incomplete. It is a git submodule,\n' +
+            'which a plain clone or a ZIP download does not fetch. In the repository folder run:\n\n' +
+            '    git submodule update --init --depth 1 --force\n\n' +
+            'On Windows, run `git config --global core.longpaths true` first: the engine has file\n' +
+            'names longer than 260 characters, and without it the checkout stops halfway.',
+    );
+    process.exit(1);
+}
+
+// And the engine's version, for `--version`: a bug report should name both.
+const engineVersion = JSON.parse(readFileSync(resolve(engineDir, 'package.json'), 'utf8')).version;
 
 // The oldest Node the bundle is meant for, from `engines` — the one place it
 // is written down. `npx` only warns when Node is older than that, and the
@@ -64,6 +80,14 @@ const result = await build({
     // Which files went into which bundle — the source for the notices below.
     metafile: true,
     logLevel: 'info',
+    // The engine's tsconfig extends @tsconfig/svelte, a dev dependency of the
+    // plugin that is not installed here, so esbuild warns on every build. It
+    // reads the rest of that file — the `paths` the engine's bare imports
+    // need — and the Obsidian comparison in `npm test` shows the bundle
+    // behaves as it should. The warning only alarmed newcomers. Our own
+    // tsconfig.json is checked by `npm run typecheck`, which this does not
+    // silence.
+    logOverride: { 'tsconfig.json': 'silent' },
 });
 
 // The two bundles that are shipped; the test bundles never leave the repo.
