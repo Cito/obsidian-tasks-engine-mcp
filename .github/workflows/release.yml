@@ -132,6 +132,8 @@ jobs:
             echo "Publishing with the token in NPM_TOKEN (first publish only)."
             npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
           fi
-          set -- release/*.tgz
+          # `./` is required: without it npm reads `release/…` as a GitHub
+          # repository. scripts/package-test.mjs rehearses this exact line.
+          set -- ./release/*.tgz
           test "$#" = 1 || { echo "expected one tarball, found $#"; exit 1; }
           npm publish "$1" --access public --provenance
