@@ -33,7 +33,7 @@ Anything that breaks one of the guarantees the server makes:
 
 - **A file outside the configured roots is read**, or its contents or name
   reach a response — through a symbolic link, `..`, a crafted `rootDirs` or
-  `-scope`, or any other path.
+  `-scope`, a resource URI, or any other path.
 - **Something other than tasks leaves the vault** — frontmatter, surrounding
   note text, or an absolute path in a result or an error message. The list
   items nested under a matching task, when `show tree` is on, are the one

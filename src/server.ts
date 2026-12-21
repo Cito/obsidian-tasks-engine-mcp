@@ -37,6 +37,7 @@ import { createServer as createHttpServer, type IncomingMessage, type ServerResp
 import { join } from 'node:path';
 
 import { createServer, type ServerConfig } from './mcp';
+import { loadSkills } from './skills';
 import { versionLine } from './version';
 
 /** The path the HTTP transport is served on. */
@@ -143,7 +144,12 @@ if (roots.length === 0 && httpPort === undefined && !allowAnyRoot) {
  * transport. Nothing to pin to means nothing to enforce: with no `-root` the
  * caller must name the directories, and the warning above says so.
  */
-const config: ServerConfig = { roots, scope, pinRoots: roots.length > 0 && !allowAnyRoot };
+const config: ServerConfig = {
+    roots,
+    scope,
+    pinRoots: roots.length > 0 && !allowAnyRoot,
+    skills: await loadSkills(),
+};
 
 if (httpPort === undefined) {
     // Dual-era: `legacy: 'serve'` is the SDK default, but spelling it out says

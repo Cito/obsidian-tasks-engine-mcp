@@ -23,6 +23,7 @@
  */
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -390,6 +391,54 @@ function checkStart() {
     check('the vault\'s top folder starts without a word', real.status === 0 && real.stderr === '', real.stderr);
 }
 
+/**
+ * The skill served over MCP (`src/skills.ts`): exactly one, byte for byte the
+ * repository's `SKILL.md`, and nothing else reachable through `resources/*` —
+ * this is the one surface besides the tools, and it must not become a way
+ * into the vault or the file system.
+ */
+async function checkSkills(client) {
+    const skills = new SkillsClient(client);
+    check('the skills extension is declared', skills.supported);
+
+    const { skills: listed } = await skills.list();
+    const uris = listed.map((s) => s.uri);
+    check('exactly the one skill is listed', uris.join(', ') === 'skill://obsidian-tasks/SKILL.md', `got: ${uris.join(', ')}`);
+    const entry = listed[0];
+    check('it carries the name from its frontmatter', entry?.frontmatter?.name === 'obsidian-tasks');
+
+    if (entry) {
+        const file = await skills.read(entry);
+        const repo = readFileSync(resolve(root, 'skills/obsidian-tasks/SKILL.md'));
+        check('it is read and verified (size and digest)', file.verified === true);
+        check('it is byte for byte the repository file', Buffer.from(file.bytes).equals(repo), `${file.bytes.length} vs ${repo.length} bytes`);
+    }
+
+    const { resources } = await client.listResources();
+    check(
+        'resources/list holds nothing but skill files',
+        resources.every((r) => r.uri.startsWith('skill://obsidian-tasks/')),
+        resources.map((r) => r.uri).join(', '),
+    );
+
+    for (const uri of [
+        'skill://other/SKILL.md',
+        'skill://obsidian-tasks/../../../../etc/passwd',
+        'skill://obsidian-tasks/%2e%2e/%2e%2e/package.json',
+        `file://${resolve(vault, 'Tasks.md')}`,
+    ]) {
+        let code = null;
+        let body = '';
+        try {
+            const result = await client.readResource({ uri });
+            body = JSON.stringify(result).slice(0, 200);
+        } catch (error) {
+            code = error?.code ?? 'error';
+        }
+        check(`${uri.replace(root, '<repo>')} is not served (-32602)`, code === -32602, body || `code ${code}`);
+    }
+}
+
 // One HTTP server serves every era; stdio spawns a fresh child per client.
 const http = useHttp ? await startHttpServer() : null;
 if (http) console.log(`MCP over Streamable HTTP: ${http.url}`);
@@ -398,6 +447,7 @@ for (const era of eras) {
     console.log(`\n--- ${useHttp ? 'http' : 'stdio'}, ${era} era`);
     const client = await connect(era, http?.url);
     await checkTools(client, era);
+    await checkSkills(client);
     if (http && era === eras[eras.length - 1]) await checkHttpGuards(client, http.url);
     await client.close();
 }

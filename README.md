@@ -572,7 +572,16 @@ query and *what to do with the answer*:
 - keep results short with `limit`, count with `limit 0`, and read the
   response's warnings before answering.
 
-Skills are an open format that many assistants read. With the GitHub CLI,
+**The server hands the skill out itself** ("Skills over MCP"), so an
+assistant app that supports this part of MCP gets it along with the server:
+always the version that matches, nothing to install. VS Code with GitHub
+Copilot has it from version 1.147; which other apps do is listed in the
+[client matrix](https://modelcontextprotocol.io/extensions/client-matrix).
+Such an app may ask once whether to use it. If yours is one of them, skip
+the installation below, or the skill may show up twice.
+
+For every other app: skills are an open format that many assistants read.
+With the GitHub CLI,
 for your user account, naming your assistant (`claude-code`, `github-copilot`,
 `codex`, `cursor`, `gemini-cli`, …):
 
