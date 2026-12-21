@@ -17,7 +17,7 @@
  * that passed here, not one packed again afterwards.
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -129,6 +129,29 @@ try {
         'npx with the package file answers --version',
         typed.status === 0 && typed.stdout.includes(`${source.name} ${source.version}`),
         `exit ${typed.status}: ${typed.stdout}${typed.stderr}`,
+    );
+
+    // The release workflow's own command, rehearsed: `npm publish` reads a
+    // path without `./` as a GitHub shorthand (`release/x.tgz` became
+    // `github.com/release/x.tgz.git`), which is how the first v0.2.0 run
+    // failed. Same folder name, same spelling, same flags as the `Publish`
+    // step in .github/workflows/release.yml, minus `--provenance`, which
+    // needs the workflow's OIDC token. A dry run uploads nothing and needs
+    // no login; the empty user config keeps a developer's own token out.
+    console.log('\nPublished as the release workflow publishes it');
+    const releaseDir = join(work, 'release');
+    mkdirSync(releaseDir);
+    copyFileSync(tarball, join(releaseDir, info.filename));
+    const emptyConfig = join(work, 'empty-npmrc');
+    writeFileSync(emptyConfig, '');
+    const rehearsal = npm(
+        ['publish', `./release/${info.filename}`, '--access', 'public', '--dry-run', '--userconfig', emptyConfig],
+        work,
+    );
+    check(
+        'npm publish takes the tarball as the workflow names it',
+        rehearsal.status === 0 && `${rehearsal.stdout}${rehearsal.stderr}`.includes(`${source.name}@${source.version}`),
+        `exit ${rehearsal.status}: ${rehearsal.stderr.trim().split('\n').slice(-5).join('\n')}`,
     );
 
     console.log('\nThe MCP layer, from the installed copy');
