@@ -14,6 +14,12 @@
 # publishing can be configured for it: then a temporary token is put in the
 # secret NPM_TOKEN, used once, and deleted. Unset, it is ignored.
 #
+# Configuring the trusted publisher on npmjs.com: repository
+# Cito/obsidian-tasks-engine-mcp, workflow release.yml, and "npm publish"
+# ticked under allowed actions (new configurations allow only staged
+# publishing unless told otherwise). A configuration that has not published
+# within two days lapses, so set it up shortly before the tag that uses it.
+#
 # Two jobs, on purpose. `build` installs and runs a few hundred development
 # packages and their install scripts; none of that may be able to publish, so
 # it runs without the OIDC permission and hands over nothing but the tarball

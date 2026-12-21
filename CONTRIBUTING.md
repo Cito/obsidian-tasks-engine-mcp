@@ -250,7 +250,7 @@ workflow refuses a tag that is unsigned, unverified by GitHub, or not on
 1. Version in `package.json` (and `package-lock.json`, via
    `npm version --no-git-tag-version X.Y.Z`), the same version in every
    `obsidian-tasks-engine-mcp@…` the README's setup shows (`npm test` fails
-   while they differ), release notes, merged to `main`.
+   while they differ), merged to `main`. Release notes ready.
 2. `git tag -s vX.Y.Z -m "vX.Y.Z"` on that commit, `git push origin vX.Y.Z`.
 3. The workflow checks the tag and that it matches `package.json`, runs the
    whole suite and the package test again, and publishes exactly the tarball
@@ -259,6 +259,11 @@ workflow refuses a tag that is unsigned, unverified by GitHub, or not on
    publishing, so no token is stored anywhere (the very first publish, before
    the package existed on npm, needed a temporary one), and provenance, which
    ties each version on npm to the commit and the workflow run that built it.
+4. Once the package is on npm, the release page:
+   `gh release create vX.Y.Z --verify-tag --title vX.Y.Z --notes-file …`.
+   It has to be the latest release, because `gh skill install` takes the
+   skill from there — until it exists, the README's skill command installs
+   the previous version's, or nothing.
 
 A version on npm can never be published twice, not even after an unpublish.
 Get it right before tagging.
