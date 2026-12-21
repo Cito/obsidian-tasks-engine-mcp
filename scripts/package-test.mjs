@@ -148,9 +148,18 @@ try {
         ['publish', `./release/${info.filename}`, '--access', 'public', '--dry-run', '--userconfig', emptyConfig],
         work,
     );
+    // What is rehearsed is the reading of the path: npm has to open it as a
+    // tarball and name what is in it. Whether that version may still be
+    // published is a separate question, and once it has been released, npm 11
+    // answers no even to a dry run — so between a release and the next version
+    // bump that refusal is the expected answer, not a failure. A git error, or
+    // anything else, is.
+    const said = `${rehearsal.stdout}${rehearsal.stderr}`;
+    const readAsTarball = said.includes(`name: ${source.name}`) && said.includes(`version: ${source.version}`);
+    const alreadyPublished = said.includes(`You cannot publish over the previously published versions: ${source.version}.`);
     check(
         'npm publish takes the tarball as the workflow names it',
-        rehearsal.status === 0 && `${rehearsal.stdout}${rehearsal.stderr}`.includes(`${source.name}@${source.version}`),
+        readAsTarball && (rehearsal.status === 0 || alreadyPublished),
         `exit ${rehearsal.status}: ${rehearsal.stderr.trim().split('\n').slice(-5).join('\n')}`,
     );
 
