@@ -88,6 +88,13 @@ jobs:
         if: runner.os == 'Windows'
         run: git config --global core.longpaths true
 
+      # Git for Windows converts to CRLF on checkout unless told otherwise —
+      # the setting most Windows users' clones have. The runner image does
+      # not, so it is set here: a build from such a clone has to pass too.
+      - name: CRLF checkout, as Git for Windows does by default
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf true
+
       - name: Check out, engine and all
         uses: actions/checkout@v7
         with:

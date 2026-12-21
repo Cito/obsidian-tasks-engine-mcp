@@ -367,6 +367,10 @@ console.log('\nPaths as Windows and macOS spell them');
         writeFileSync(join(vaultDir, 'Ärger mit Leerzeichen.md'), '- [ ] Task in an awkward path\n');
         writeFileSync(join(vaultDir, 'Ünter Ordner', 'Tiefer.md'), '- [ ] Task one level down\n');
         writeFileSync(join(vaultDir, 'Linked', 'Linked.md'), '- [ ] Task behind an inner link\n');
+        // A file name is a note title, and a Mac or an iPhone may store an
+        // umlaut decomposed: "A" plus a combining diaeresis, not "Ä". It
+        // looks the same and is a different string.
+        writeFileSync(join(vaultDir, 'Zerlegt A\u0308rger.md'), '- [ ] Task in a decomposed file name\n');
         writeFileSync(join(temporary, 'outside', 'Outside.md'), '- [ ] Task outside the vault\n');
         // A junction on Windows; elsewhere the type is ignored and this is an
         // ordinary directory link, which the walk must treat the same way.
@@ -376,7 +380,12 @@ console.log('\nPaths as Windows and macOS spell them');
         // iCloud Drive before macOS 14: a note not downloaded yet.
         writeFileSync(join(vaultDir, 'Ünter Ordner', '.Wolke.md.icloud'), 'bplist00');
 
-        const expected = ['Task behind an inner link', 'Task in an awkward path', 'Task one level down'];
+        const expected = [
+            'Task behind an inner link',
+            'Task in a decomposed file name',
+            'Task in an awkward path',
+            'Task one level down',
+        ];
         const sameTasks = (outcome: QueryOutcome) =>
             JSON.stringify(descriptions(outcome).sort()) === JSON.stringify(expected);
         const wrongRefusal = (outcome: QueryOutcome) =>
@@ -401,6 +410,12 @@ console.log('\nPaths as Windows and macOS spell them');
             'the task paths are vault-relative, umlauts and all',
             outcome.tasks.some((task) => task.path === 'Ünter Ordner/Tiefer.md'),
             outcome.tasks.map((task) => task.path).join(' | '),
+        );
+        check(
+            'a decomposed umlaut in a file name is read, and its path is kept as the disk spells it',
+            outcome.tasks.some((task) => task.path.normalize('NFC') === 'Zerlegt Ärger.md') &&
+                outcome.problems.every((problem) => !problem.includes('Zerlegt')),
+            `${outcome.tasks.map((task) => task.path).join(' | ')}\n${outcome.problems.join('\n')}`,
         );
 
         // Only where the file system ignores case can the root be named in
