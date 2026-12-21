@@ -327,11 +327,11 @@ Version managers put `node` on the `PATH` of a terminal only, and an app
 started from the desktop does not see it. Tell the app where it is, with a
 path that stays put:
 
-- **fnm** keeps a stable folder for its default version:
-  `~/.local/share/fnm/aliases/default/bin` on Linux,
-  `~/Library/Application Support/fnm/aliases/default/bin` on macOS, and
-  `%APPDATA%\fnm\aliases\default` on Windows. Not the path `command -v npx`
-  or `(Get-Command npx).Source` shows in a terminal: that lies under
+- **fnm** keeps a stable folder for its default version (`fnm default`):
+  `aliases/default` inside the folder `fnm env` names as `FNM_DIR` — with
+  `bin` added on macOS and Linux, where it usually is
+  `~/.local/share/fnm/aliases/default/bin`. Not the path `command -v npx` or
+  `(Get-Command npx).Source` shows in a terminal: that lies under
   `fnm_multishells` and is gone once the terminal closes.
 - **nvm:** `command -v npx` names the folder of the version in use — it stops
   working when that version is uninstalled.
@@ -345,8 +345,7 @@ folder to the server's `PATH`, so that `npx` finds the `node` beside it
 "env": { "PATH": "/home/you/.local/share/fnm/aliases/default/bin:/usr/bin:/bin" },
 ```
 
-On Windows, `"command": "C:/Users/you/AppData/Roaming/fnm/aliases/default/npx.cmd"`
-is enough.
+On Windows, `npx.cmd` from that folder as the command is enough.
 
 ### From source
 
