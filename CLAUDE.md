@@ -63,7 +63,8 @@ line in the same commit as the pin, not afterwards.
   same check. Think of `~/Documents/tax-2024.md`: also Markdown, also full of
   `- [ ]` lines.
 - **Nothing from inside the vault comes out but tasks** — and, with
-  `show tree`, the list items nested under a matching task. Those are wanted:
+  `show tree` (in the query or the vault's global query), the list items
+  nested under a matching task, whether or not they match. Those are wanted:
   a plain bullet under a task is usually the user's note on it, context the
   task needs. They come from the engine's list tree, never from file
   contents, and nothing that is not nested under a matching task does.

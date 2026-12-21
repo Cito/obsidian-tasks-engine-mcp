@@ -182,7 +182,12 @@ A vault is mostly not tasks. The server must be a narrow window onto the
   bullet under a task is usually a note on it (a phone number, a link, what
   was tried), and an answer without it is poorer. The bar is the list tree:
   what is nested under a matching task comes out, the paragraphs around it
-  and every other list do not. Without `show tree`, only task lines.
+  and every other list do not. Nested items come out **whether or not they
+  match the query** — the engine renders a matching task's whole subtree,
+  as Obsidian does — so under the tree a `does not include` excludes only
+  top-level tasks, and nested lines are neither counted nor cut by `limit`.
+  The tree is on when the query or the vault's global query says
+  `show tree`; otherwise only task lines come out.
 - **`includeDetails` is a projection, not a dump.** `TaskDetails` in
   `src/engine.ts` lists its fields one by one. This matters more than it looks:
   a `Task` carries its `TasksFile`, and that carries the file's entire

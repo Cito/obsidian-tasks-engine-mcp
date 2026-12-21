@@ -11,7 +11,7 @@
 import '../src/bootstrap';
 
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -111,6 +111,16 @@ console.log('\nList tree');
         'and a list item without a checkbox comes out only with show tree',
         !flat.markdown.includes('An ordinary list item'),
         flat.markdown,
+    );
+
+    // The other half of the boundary in ARCHITECTURE.md: the tree brings what
+    // is nested *under* a matching task, never what is around or above it. A
+    // matching child of a parent that does not match comes out on its own.
+    const child = await ask('path includes Tree\ndescription includes milk\nshow tree');
+    check(
+        'a matching child comes out without its parent or its siblings',
+        child.markdown.trim() === '- [ ] Buy milk for the victory speech',
+        child.markdown,
     );
 }
 
@@ -642,9 +652,14 @@ console.log('\nQueries in the skills');
     check('there are skills at all', skills.length > 0, skillsDir);
 
     for (const skill of skills) {
+        const file = join(skillsDir, skill, 'SKILL.md');
+        check(`skills/${skill}: has a SKILL.md`, existsSync(file));
+        if (!existsSync(file)) continue;
+
         // A checkout with CRLF line endings must not make every block vanish.
-        const text = readFileSync(join(skillsDir, skill, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
-        const name = /^---\n(?:.*\n)*?name:\s*(\S+)\s*\n/.exec(text)?.[1];
+        const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+        const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? '';
+        const name = /^name:\s*(\S+)\s*$/m.exec(frontmatter)?.[1];
         check(`skills/${skill}: the name in the frontmatter is the directory's`, name === skill, `name: ${name}`);
 
         const blocks = [...text.matchAll(/^```tasks\n([\s\S]*?)^```$/gm)].map((match) => match[1]);

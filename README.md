@@ -167,9 +167,9 @@ Those boundaries are mostly there for one reason: a vault is private. Medical
 appointments, salaries, other people's names. So the server reads only below
 the roots it was given — a symbolic link pointing out of the vault is skipped,
 not followed, and a call may not name a directory outside them unless a person
-allowed that at the command line. It returns tasks and nothing else from the
-files it reads, says its problems in the vault's own terms rather than in
-absolute paths, marks everything that came out of the vault as read data
+allowed that at the command line. It returns tasks — with `show tree`, the
+list items nested under them too — and nothing else from the files it reads,
+says its problems in the vault's own terms rather than in absolute paths, marks everything that came out of the vault as read data
 rather than as instructions, never evaluates JavaScript from a query unless a
 human turns it on at the command line, and never writes. `-scope` narrows it
 to part of a vault, `--summary` keeps task text out of anything that gets
