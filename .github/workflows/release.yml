@@ -8,17 +8,19 @@
 # commit and which workflow run produced a given version.
 #
 # Authentication is npm's trusted publishing: npm trusts this workflow in this
-# repository (configured on npmjs.com), and the job proves who it is with a
-# short-lived OIDC token. No npm token is stored anywhere. The one exception is
-# the very first publish, before the package exists on npm and trusted
-# publishing can be configured for it: then a temporary token is put in the
-# secret NPM_TOKEN, used once, and deleted. Unset, it is ignored.
+# repository and the GitHub environment `npm` (configured on npmjs.com), and
+# the job proves who it is with a short-lived OIDC token. No npm token is
+# stored anywhere. The one exception was the very first publish, before the
+# package existed on npm: a temporary token in the secret NPM_TOKEN, deleted
+# since. Unset, it is ignored.
 #
-# Configuring the trusted publisher on npmjs.com: repository
-# Cito/obsidian-tasks-engine-mcp, workflow release.yml, and "npm publish"
-# ticked under allowed actions (new configurations allow only staged
-# publishing unless told otherwise). A configuration that has not published
-# within two days lapses, so set it up shortly before the tag that uses it.
+# The workflow **stages** the version; it goes live only when a maintainer
+# approves it on npmjs.com with their second factor. So a stolen GitHub
+# account, or a changed workflow, can at most propose a release. The trusted
+# publisher on npmjs.com allows staged publishing only ("npm publish" left
+# unticked, as npm recommends), and the environment `npm` admits only `v*`
+# tags. A new trusted-publisher configuration lapses unless it is used within
+# two days.
 #
 # Two jobs, on purpose. `build` installs and runs a few hundred development
 # packages and their install scripts; none of that may be able to publish, so
@@ -97,6 +99,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Named in the trusted publisher on npmjs.com, and limited to `v*` tags in
+    # the repository's settings: a job outside it gets no publish rights.
+    environment: npm
     permissions:
       contents: read
       # The OIDC token that trusted publishing and provenance rest on — in
@@ -110,30 +115,31 @@ jobs:
         with:
           node-version: '24'
 
-      - name: npm is new enough for trusted publishing
+      - name: npm is new enough for trusted and staged publishing
         run: |
           npm --version
           node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm --version)"
+          npm stage publish --help > /dev/null
 
       - uses: actions/download-artifact@v8
         with:
           name: npm-package
           path: release
 
-      # `--provenance` is automatic under trusted publishing; spelt out for
-      # the first publish, which runs with a token. The token is only written
-      # to npm's config when the secret exists, so that an empty one cannot
-      # get in the way.
-      - name: Publish
+      # `--provenance` is automatic under trusted publishing; spelt out
+      # regardless. A token is only written to npm's config when the secret
+      # exists, so that an empty one cannot get in the way.
+      - name: Stage for approval on npmjs.com
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ -n "$NPM_TOKEN" ]; then
-            echo "Publishing with the token in NPM_TOKEN (first publish only)."
+            echo "Using the token in NPM_TOKEN."
             npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
           fi
           # `./` is required: without it npm reads `release/…` as a GitHub
           # repository. scripts/package-test.mjs rehearses this exact line.
           set -- ./release/*.tgz
           test "$#" = 1 || { echo "expected one tarball, found $#"; exit 1; }
-          npm publish "$1" --access public --provenance
+          npm stage publish "$1" --access public --provenance
+          echo "Staged. It goes live once approved on npmjs.com (package page, staged versions) with 2FA."

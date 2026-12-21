@@ -287,7 +287,10 @@ as code, and the one place that does is off by default.
   their vault. So a version is published from one place only —
   `.github/workflows/release.yml`, on a GitHub-verified signed tag on `main`,
   from a job that installs and runs nothing but the tested tarball — with
-  trusted publishing (no npm token stored) and provenance. And the README's
+  trusted publishing (no npm token stored) and provenance. The workflow only
+  stages a version; it goes live when a maintainer approves it on npmjs.com
+  with their second factor, so a taken-over GitHub account or a changed
+  workflow can propose a release but not make one. And the README's
   setup names a version rather than taking the newest: an update reaches a
   vault when its owner decides, as the engine's pin moves here.
 

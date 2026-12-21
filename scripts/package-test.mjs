@@ -131,21 +131,30 @@ try {
         `exit ${typed.status}: ${typed.stdout}${typed.stderr}`,
     );
 
-    // The release workflow's own command, rehearsed: `npm publish` reads a
-    // path without `./` as a GitHub shorthand (`release/x.tgz` became
-    // `github.com/release/x.tgz.git`), which is how the first v0.2.0 run
-    // failed. Same folder name, same spelling, same flags as the `Publish`
-    // step in .github/workflows/release.yml, minus `--provenance`, which
-    // needs the workflow's OIDC token. A dry run uploads nothing and needs
-    // no login; the empty user config keeps a developer's own token out.
-    console.log('\nPublished as the release workflow publishes it');
+    // The release workflow's own command, rehearsed. `npm stage publish`, like
+    // `npm publish`, reads a path without `./` as a GitHub shorthand
+    // (`release/x.tgz` became `github.com/release/x.tgz.git`), which is how
+    // the first v0.2.0 run failed. Same folder name, same spelling, same flags
+    // as the `Stage for approval` step in .github/workflows/release.yml, minus
+    // `--provenance`, which needs the workflow's OIDC token. A dry run uploads
+    // nothing and needs no login; the empty user config keeps a developer's
+    // own token out.
+    console.log('\nStaged as the release workflow stages it');
     const releaseDir = join(work, 'release');
     mkdirSync(releaseDir);
     copyFileSync(tarball, join(releaseDir, info.filename));
     const emptyConfig = join(work, 'empty-npmrc');
     writeFileSync(emptyConfig, '');
-    const rehearsal = npm(
-        ['publish', `./release/${info.filename}`, '--access', 'public', '--dry-run', '--userconfig', emptyConfig],
+    // npm 10, which Node 22 brings, has no `stage`. The release job runs
+    // Node 24's npm and checks for `stage` itself, so here an npm without it
+    // is said, not failed: the rehearsal runs on every CI job with npm 11.
+    const canStage = npm(['stage', 'publish', '--help'], work).status === 0;
+    if (!canStage) {
+        const version = npm(['--version'], work).stdout.trim();
+        console.log(`  skip  npm ${version} cannot stage; the release job's npm is rehearsed on Node 24 and 26`);
+    }
+    const rehearsal = !canStage ? null : npm(
+        ['stage', 'publish', `./release/${info.filename}`, '--access', 'public', '--dry-run', '--userconfig', emptyConfig],
         work,
     );
     // What is rehearsed is the reading of the path: npm has to open it as a
@@ -154,14 +163,16 @@ try {
     // answers no even to a dry run — so between a release and the next version
     // bump that refusal is the expected answer, not a failure. A git error, or
     // anything else, is.
-    const said = `${rehearsal.stdout}${rehearsal.stderr}`;
-    const readAsTarball = said.includes(`name: ${source.name}`) && said.includes(`version: ${source.version}`);
-    const alreadyPublished = said.includes(`You cannot publish over the previously published versions: ${source.version}.`);
-    check(
-        'npm publish takes the tarball as the workflow names it',
-        readAsTarball && (rehearsal.status === 0 || alreadyPublished),
-        `exit ${rehearsal.status}: ${rehearsal.stderr.trim().split('\n').slice(-5).join('\n')}`,
-    );
+    if (rehearsal) {
+        const said = `${rehearsal.stdout}${rehearsal.stderr}`;
+        const readAsTarball = said.includes(`name: ${source.name}`) && said.includes(`version: ${source.version}`);
+        const alreadyPublished = said.includes(`You cannot publish over the previously published versions: ${source.version}.`);
+        check(
+            'npm stage publish takes the tarball as the workflow names it',
+            readAsTarball && (rehearsal.status === 0 || alreadyPublished),
+            `exit ${rehearsal.status}: ${rehearsal.stderr.trim().split('\n').slice(-5).join('\n')}`,
+        );
+    }
 
     console.log('\nThe MCP layer, from the installed copy');
     const smoke = spawnSync(
