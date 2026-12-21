@@ -242,8 +242,9 @@ repository's own package.json stays `private`.
 npm run test:package   # pack it, install it, start it, smoke-test the installed copy
 ```
 
-CI runs that on every push, on Linux, macOS and Windows. Publishing happens in
-one place only, `.github/workflows/release.yml`, on a signed version tag — the
+CI runs that on every pull request and every merge to `main`, on Linux,
+macOS and Windows. Publishing happens in one place only,
+`.github/workflows/release.yml`, on a signed version tag — the
 workflow refuses a tag that is unsigned, unverified by GitHub, or not on
 `main`:
 
