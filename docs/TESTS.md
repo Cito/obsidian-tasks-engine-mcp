@@ -50,6 +50,7 @@ What is checked, therefore, is only what this project contributes:
 | `tests/conformance.ts` | `src/metadata.ts` and the shim against real Obsidian data |
 | `scripts/mcp-smoke.mjs` | the MCP layer against a real server: tool list, call, error case, the `<vault-content>` fence around what was read — over both transports (stdio, Streamable HTTP) and in both protocol eras (the 2025 `initialize` handshake and 2026-07-28), four combinations in all; over stdio the `rootDirs` boundary and its `--allow-any-root` opt-out, over HTTP the same boundary plus refused methods, the Origin check, the body-size and `Content-Length` limits and the optional shared secret |
 | `examples/*.txt` | run by `selftest.ts`: every example query still parses and runs — an instruction renamed in the submodule surfaces here |
+| `skills/*/SKILL.md` | run by `selftest.ts`: every ```` ```tasks ```` block in a skill parses and runs with JavaScript off, as on the MCP server — a skill must not teach a query the engine refuses |
 
 ## The comparison with Obsidian
 

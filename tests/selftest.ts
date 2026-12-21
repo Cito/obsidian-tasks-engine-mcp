@@ -621,6 +621,48 @@ console.log('\nExample queries');
 }
 
 /**
+ * The skills teach a calling agent how to query, mostly by example. An
+ * example the engine does not understand would be worse than none: the agent
+ * copies it, the query is refused, and the skill has taught a mistake. So
+ * every ```tasks block in a skill runs here, with JavaScript off as on the
+ * MCP server.
+ */
+console.log('\nQueries in the skills');
+{
+    const skillsDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'skills');
+    const skills = readdirSync(skillsDir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort();
+    check('there are skills at all', skills.length > 0, skillsDir);
+
+    for (const skill of skills) {
+        // A checkout with CRLF line endings must not make every block vanish.
+        const text = readFileSync(join(skillsDir, skill, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+        const name = /^---\n(?:.*\n)*?name:\s*(\S+)\s*\n/.exec(text)?.[1];
+        check(`skills/${skill}: the name in the frontmatter is the directory's`, name === skill, `name: ${name}`);
+
+        const blocks = [...text.matchAll(/^```tasks\n([\s\S]*?)^```$/gm)].map((match) => match[1]);
+        check(`skills/${skill}: has example queries`, blocks.length > 0);
+        // A fence spelled slightly differently (indented, `Tasks`, trailing
+        // space) would not be extracted and so never checked — silently.
+        const fences = text.split('\n').filter((line) => /^\s*```+\s*tasks\s*$/i.test(line)).length;
+        check(
+            `skills/${skill}: every tasks block is spelled so that it is checked`,
+            fences === blocks.length,
+            `${fences} fences, ${blocks.length} checked`,
+        );
+
+        for (const [index, source] of blocks.entries()) {
+            const label = `skills/${skill}, query ${index + 1}`;
+            const outcome = await runQuery([vault], source, { enableJs: false });
+            check(`${label}: every line understood`, outcome.error === null, `${source}\n${outcome.error ?? ''}`);
+            check(`${label}: runs without a search error`, outcome.searchError === null, outcome.searchError ?? '');
+        }
+    }
+}
+
+/**
  * The repository's own TODO list is a vault too.
  *
  * `docs/TODO.md` is written in the Tasks format, which makes it a smoke test

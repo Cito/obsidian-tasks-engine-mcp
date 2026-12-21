@@ -397,6 +397,32 @@ Both eras of the protocol are served on the same endpoint: the current
 revision (2026-07-28) and the 2025-era `initialize` handshake that today's
 clients still speak. No configuration decides which — the request does.
 
+### A skill for the assistant
+
+The tool descriptions tell an assistant *how* to write a query. The skill in
+[skills/obsidian-tasks/](skills/obsidian-tasks/SKILL.md) adds *when* to
+query and *what to do with the answer*:
+
+- ask the server whenever the question is about tasks, rather than
+  searching the vault's files, which is both more correct and more private;
+- turn everyday questions ("what is overdue?", "what did I get done last
+  week?") into queries;
+- keep results short with `limit`, count with `limit 0`, and read the
+  response's warnings before answering.
+
+For Claude Code, link it into your personal skills, so that a `git pull`
+keeps it current:
+
+```bash
+mkdir -p ~/.claude/skills
+ln -s "$PWD/skills/obsidian-tasks" ~/.claude/skills/obsidian-tasks
+```
+
+Other clients that support Agent Skills take the same folder; see their
+documentation for where it goes. Every example query block in the skill
+is run by the self-check, so an example the engine stops understanding
+fails the tests.
+
 ### The directories a call may name
 
 **`-root` is a boundary on both transports.** A call may leave `rootDirs` out,

@@ -158,6 +158,7 @@ src/mcp.ts             the tools themselves: query_tasks / explain_query /
                        tasks_query_syntax
 src/quick-reference.ts query language quick reference, from the vendor docs
 tests/                 selftest.ts (fixture vault) + conformance.ts (Obsidian)
+skills/obsidian-tasks  skill for the users' assistants; selftest runs its queries
 scripts/build.mjs      esbuild + the 'obsidian' alias
 scripts/typecheck.mjs  tsc --noEmit; vendor errors counted, never fatal
 vendor/obsidian-tasks  submodule, unmodified
