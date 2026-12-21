@@ -271,6 +271,14 @@ as code, and the one place that does is off by default.
   process, unmodified and pinned to a commit. That is why the pin never moves
   by itself and is never patched locally: an update is a decision with a date
   on it, not a side effect of a build.
+- **The package is a second supply chain, held to the same rule.** Users get
+  the server from npm, and whatever npm serves under the name runs against
+  their vault. So a version is published from one place only —
+  `.github/workflows/release.yml`, on a GitHub-verified signed tag on `main`,
+  from a job that installs and runs nothing but the tested tarball — with
+  trusted publishing (no npm token stored) and provenance. And the README's
+  setup names a version rather than taking the newest: an update reaches a
+  vault when its owner decides, as the engine's pin moves here.
 
 ### 4. The vault cannot be damaged
 

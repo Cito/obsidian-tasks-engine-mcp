@@ -949,6 +949,23 @@ console.log('\nThe version in the README');
               `"img.shields.io/badge/Obsidian%20Tasks-${version}-".`
             : `the README badge says ${badge}, the submodule is at ${version}. Update the badge.`,
     );
+
+    // The setup pins this package's version in every command it shows, so
+    // that an update is the reader's decision. Every pin has to name the
+    // version being released — bumping package.json without the README would
+    // hand readers the previous release.
+    const { version: ownVersion } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+        version: string;
+    };
+    const pins = [...readme.matchAll(/obsidian-tasks-engine-mcp@(\d+\.\d+\.\d+)/g)].map((match) => match[1]);
+    const stale = [...new Set(pins.filter((pin) => pin !== ownVersion))];
+    check(
+        `every version the README's setup names is this one (${ownVersion}, ${pins.length} places)`,
+        pins.length > 0 && stale.length === 0,
+        pins.length === 0
+            ? 'README.md names no obsidian-tasks-engine-mcp@VERSION — the setup should pin one.'
+            : `README.md still names ${stale.join(', ')}. Replace with ${ownVersion}.`,
+    );
 }
 
 console.log('\nReading without incident');
