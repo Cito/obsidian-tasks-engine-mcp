@@ -135,6 +135,7 @@ npm run typecheck # tsc --noEmit over src/ and tests/ (vendor: reported, not enf
 npm run lint      # eslint over src/, tests/, scripts/ — never vendor/
 npm test          # typecheck + lint + self-check + invariants + Obsidian comparison
                   # (93/93) + MCP smoke
+npm run test:package                       # the npm package: pack, install, start, smoke
 npm run check -- <vault>                   # only the invariants, against a real vault
 node dist/cli.js --check --summary <vault>  # same, but counts only — no task text
 node dist/cli.js <vault> examples/morning-briefing.txt
@@ -177,6 +178,8 @@ tests/                 selftest.ts (fixture vault) + conformance.ts (Obsidian)
 skills/obsidian-tasks  skill for the users' assistants; selftest runs its queries
 scripts/build.mjs      esbuild + the 'obsidian' alias + the Node version check
 scripts/notices.mjs    dist/THIRD_PARTY_NOTICES.md from the bundle's inputs
+scripts/package.mjs    the npm package in package/ (no dependencies: bundled)
+scripts/package-test.mjs  packs, installs and starts that package
 scripts/typecheck.mjs  tsc --noEmit; vendor errors counted, never fatal
 vendor/obsidian-tasks  submodule, unmodified
 ```

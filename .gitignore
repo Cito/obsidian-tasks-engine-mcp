@@ -35,3 +35,6 @@ Thumbs.db
 # Local Claude Code configuration; the skills above it are tracked
 .claude/settings.local.json
 CLAUDE.local.md
+
+# The npm package as assembled by scripts/package.mjs
+/package/

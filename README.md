@@ -670,7 +670,8 @@ MCP SDK, zod, moment and a dozen more), into `dist/`, so a **build artefact**
 has to carry their notices. The build writes them, licence texts in full, to
 `dist/THIRD_PARTY_NOTICES.md` — from the list of files that actually went into
 the bundle — and fails if a bundled package ships no licence text or one that
-is not on the accepted list in `scripts/notices.mjs`. Whoever passes a build on
+is not on the accepted list in `scripts/notices.mjs`. The npm package carries
+it at its top level, as `THIRD_PARTY_NOTICES.md`. Whoever passes a build on
 passes that file with it.
 
 The name says what this server works with, not who stands behind it. This is

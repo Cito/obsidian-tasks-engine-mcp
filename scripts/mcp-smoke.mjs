@@ -3,7 +3,7 @@
  * drives it over a real transport. Checks what the CLI does not cover — the
  * tool list, a call, an error case, and over HTTP the access boundary.
  *
- *   node scripts/mcp-smoke.mjs [--http] [--era legacy|modern] [vault-directory]
+ *   node scripts/mcp-smoke.mjs [--http] [--era legacy|modern] [--server PATH] [vault-directory]
  *
  * Without `--http` the server is spawned as a subprocess and spoken to over
  * stdio, exactly as an MCP client does it. With `--http` it is started on an
@@ -34,8 +34,20 @@ const useHttp = argv.includes('--http');
 const verbose = argv.includes('-v') || argv.includes('--verbose');
 const eraArg = argv[argv.indexOf('--era') + 1];
 const eras = argv.includes('--era') ? [eraArg] : ['legacy', 'modern'];
-const vault = argv.find((arg, i) => !arg.startsWith('-') && argv[i - 1] !== '--era') ?? resolve(root, 'tests/fixture-vault');
-const server = resolve(root, 'dist/server.js');
+const valueOptions = ['--era', '--server'];
+const vault =
+    argv.find((arg, i) => !arg.startsWith('-') && !valueOptions.includes(argv[i - 1])) ??
+    resolve(root, 'tests/fixture-vault');
+// `--server PATH`: another copy of the bundle — the one an installed package
+// brings, for scripts/package-test.mjs.
+const serverArg = argv.includes('--server')
+    ? argv[argv.indexOf('--server') + 1]
+    : argv.find((arg) => arg.startsWith('--server='))?.slice('--server='.length);
+if ((argv.includes('--server') || argv.some((arg) => arg.startsWith('--server='))) && !serverArg) {
+    console.error('--server needs the path to a server.js.');
+    process.exit(2);
+}
+const server = serverArg ? resolve(serverArg) : resolve(root, 'dist/server.js');
 
 let failures = 0;
 let checks = 0;

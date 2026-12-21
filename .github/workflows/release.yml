@@ -1,0 +1,131 @@
+# Publishes the npm package when a version tag is pushed.
+#
+#   git tag -s v0.2.0 -m "v0.2.0" && git push origin v0.2.0
+#
+# The package is published from GitHub only, never from a laptop: what users
+# install via npx is then built from a tagged commit in this repository, by
+# this file, and npm records that as provenance — anyone can check which
+# commit and which workflow run produced a given version.
+#
+# Authentication is npm's trusted publishing: npm trusts this workflow in this
+# repository (configured on npmjs.com), and the job proves who it is with a
+# short-lived OIDC token. No npm token is stored anywhere. The one exception is
+# the very first publish, before the package exists on npm and trusted
+# publishing can be configured for it: then a temporary token is put in the
+# secret NPM_TOKEN, used once, and deleted. Unset, it is ignored.
+#
+# Two jobs, on purpose. `build` installs and runs a few hundred development
+# packages and their install scripts; none of that may be able to publish, so
+# it runs without the OIDC permission and hands over nothing but the tarball
+# that passed the package test. `publish` installs nothing and runs no project
+# code: it downloads that tarball and publishes it.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # A tag alone is not enough to publish: it has to be an annotated tag
+      # whose signature GitHub verified, on a commit that is on main. Anyone
+      # who can push a tag can otherwise publish any commit as a release.
+      - name: The tag is signed and on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r type sha < <(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq '.object.type + " " + .object.sha')
+          test "$type" = tag || { echo "$GITHUB_REF_NAME is not an annotated tag"; exit 1; }
+          verified=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq '.verification.verified')
+          test "$verified" = true || { echo "$GITHUB_REF_NAME: signature not verified by GitHub"; exit 1; }
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq '.status')
+          case "$status" in
+            identical|behind) ;;
+            *) echo "$GITHUB_SHA is not on main ($status)"; exit 1 ;;
+          esac
+
+      - name: Check out, engine and all
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: The submodule is actually there
+        run: test -f vendor/obsidian-tasks/manifest.json
+
+      # A tag that does not match package.json would publish a version under
+      # the wrong name — and a version on npm can never be reused.
+      - name: The tag names the version in package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "$GITHUB_REF_NAME" = "v$version" || {
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          }
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - run: npm ci
+
+      # The whole suite, then the package test, which leaves the tarball it
+      # tested in release/.
+      - run: npm test
+      - run: npm run test:package -- --keep release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: release/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # The OIDC token that trusted publishing and provenance rest on — in
+      # this job only.
+      id-token: write
+    steps:
+      # Trusted publishing needs npm 11.5.1 and Node 22.14 or later; Node 24
+      # brings such an npm. Checked rather than assumed. No `registry-url`:
+      # that would write an .npmrc expecting a token.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: npm is new enough for trusted publishing
+        run: |
+          npm --version
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm --version)"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+          path: release
+
+      # `--provenance` is automatic under trusted publishing; spelt out for
+      # the first publish, which runs with a token. The token is only written
+      # to npm's config when the secret exists, so that an empty one cannot
+      # get in the way.
+      - name: Publish
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "Publishing with the token in NPM_TOKEN (first publish only)."
+            npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+          fi
+          set -- release/*.tgz
+          test "$#" = 1 || { echo "expected one tarball, found $#"; exit 1; }
+          npm publish "$1" --access public --provenance

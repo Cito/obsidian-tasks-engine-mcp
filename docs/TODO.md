@@ -9,7 +9,7 @@ Priorities, highest to lowest: 🔺 ⏫ 🔼 (nothing) 🔽 ⏬.
 
 ## The project
 
-- [ ] Decide about npm, if the project is ever well received enough for the question to arise. An MCP server is configured with a command line, and `git clone && npm install && npm run build` obtains one perfectly well, so nothing is waiting on this — but a package is a second distribution channel, and the shape it would take (source, a curated `dist/`, or nothing at all) should be chosen deliberately rather than arrived at. The bundle inlines the engine and would have to carry both copyright notices; that is the part that is an obligation rather than a chore #maintenance ⏬ ➕ 2026-09-12
+- [x] Decide about npm. Decided 2026-12-21: an npm package, so that setting the server up is one `npx` line instead of clone and build. It holds the bundle and nothing to install — no dependencies, since the bundle carries them all, with the third-party notices beside it — and is published only by `.github/workflows/release.yml`, from a signed tag on `main`, with provenance. Assembled by `scripts/package.mjs`, checked by `npm run test:package` #maintenance ⏬ ➕ 2026-09-12 ✅ 2026-12-21
 
 ## The server
 
