@@ -249,11 +249,13 @@ as code, and the one place that does is off by default.
   `rootDirs` and `-scope`, which are checked).
 - **The skill is the one thing served besides the tools, and it is a
   constant.** `src/skills.ts` offers `skills/obsidian-tasks/SKILL.md` over
-  MCP ("Skills over MCP", `skill://obsidian-tasks/SKILL.md`). The text is
+  MCP ("Skills over MCP", `skill://obsidian-tasks/SKILL.md`, and a listing of
+  its folder, which holds only that file). The text is
   bundled at build time and served from memory, so `resources/read` reaches
   neither the file system nor a vault: any other URI, `..` and its
-  percent-encoded form included, is refused with `-32602`, and
-  `scripts/mcp-smoke.mjs` checks that on both transports and in both eras. A
+  percent-encoded forms included, is refused with `-32602`, and
+  `scripts/mcp-smoke.mjs` checks that on both transports and in both eras,
+  along with a lone copy of the server that still serves the skill. A
   skill, resource or template read from disk at run time would be a new path
   to the file system, held to the same boundary as the vault walk.
 - **The HTTP port is a local attack surface, not a remote one.** `--http`

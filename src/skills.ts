@@ -12,8 +12,9 @@
  * The text is bundled at build time, like the quick reference — **nothing here
  * reaches the file system at run time.** That is why the catalog is built from
  * `memorySkillFiles` and not from a directory: no new path is read, and what
- * is served is byte for byte the repository's file, which `tests/selftest.ts`
- * checks over the wire. The content is ours, the same for every user and every
+ * is served is byte for byte the repository's file, which
+ * `scripts/mcp-smoke.mjs` checks over the wire — also from a lone copy of the
+ * server in an empty folder, where no `SKILL.md` could be read from disk. The content is ours, the same for every user and every
  * vault, so it may be cached publicly.
  *
  * Built once at start-up and handed to `createServer` through `ServerConfig`:
@@ -25,9 +26,6 @@ import skillMarkdown from '../skills/obsidian-tasks/SKILL.md';
 
 /** The skill's text, as it is served. */
 export const skillText = skillMarkdown;
-
-/** Where a client finds it. */
-export const skillUri = 'skill://obsidian-tasks/SKILL.md';
 
 /**
  * Build the catalog. `strict`: a skill the SDK finds fault with stops the

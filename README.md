@@ -574,11 +574,13 @@ query and *what to do with the answer*:
 
 **The server hands the skill out itself** ("Skills over MCP"), so an
 assistant app that supports this part of MCP gets it along with the server:
-always the version that matches, nothing to install. VS Code with GitHub
-Copilot has it from version 1.147; which other apps do is listed in the
-[client matrix](https://modelcontextprotocol.io/extensions/client-matrix).
-Such an app may ask once whether to use it. If yours is one of them, skip
-the installation below, or the skill may show up twice.
+always the version that matches, nothing to install. Claude Code has it from
+version 2.1.331, in interactive sessions (not in `claude -p` or the Agent
+SDK), and VS Code with GitHub Copilot from 1.147; other apps are listed by
+the [working group](https://github.com/modelcontextprotocol/ext-skills/blob/main/docs/implementations.md).
+Such an app may ask whether to use it, again when the skill changes with a
+new version. If yours is one of them, skip the installation below, or the
+skill shows up twice and the installed copy falls behind the server.
 
 For every other app: skills are an open format that many assistants read.
 With the GitHub CLI,

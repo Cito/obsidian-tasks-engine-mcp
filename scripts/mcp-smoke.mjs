@@ -25,9 +25,10 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -250,6 +251,36 @@ async function checkTools(client, era) {
  * that the boundary holds by default, and that `--allow-any-root` is what
  * lifts it.
  */
+/**
+ * The skill comes out of the bundle, not off the disk: a copy of the server
+ * alone in an empty folder, with no `SKILL.md` anywhere near it, serves the
+ * same bytes. A catalog read from disk would pass every other check, because
+ * in the repository and in the installed package the file sits beside the
+ * server.
+ */
+async function checkSkillIsBundled() {
+    const alone = mkdtempSync(join(tmpdir(), 'obsidian-tasks-alone-'));
+    try {
+        const copy = join(alone, 'server.js');
+        copyFileSync(server, copy);
+        const transport = new StdioClientTransport({ command: process.execPath, args: [copy, '-root', vault], cwd: alone });
+        const client = new Client({ name: 'smoke', version: '1.0.0' }, connectOptions('modern'));
+        await client.connect(transport);
+        const skills = new SkillsClient(client);
+        const { skills: listed } = await skills.list();
+        const file = listed[0] ? await skills.read(listed[0]) : null;
+        const repo = readFileSync(resolve(root, 'skills/obsidian-tasks/SKILL.md'));
+        check(
+            'a lone copy of the server, in an empty folder, serves the same skill',
+            file !== null && Buffer.from(file.bytes).equals(repo),
+            file ? `${file.bytes.length} vs ${repo.length} bytes` : 'no skill listed',
+        );
+        await client.close();
+    } finally {
+        rmSync(alone, { recursive: true, force: true });
+    }
+}
+
 async function checkStdioRootPinning() {
     const outsideRoots = { name: 'query_tasks', arguments: { rootDirs: [root], filters: 'not done' } };
 
@@ -416,15 +447,35 @@ async function checkSkills(client) {
 
     const { resources } = await client.listResources();
     check(
-        'resources/list holds nothing but skill files',
-        resources.every((r) => r.uri.startsWith('skill://obsidian-tasks/')),
+        'resources/list holds exactly the skill file',
+        resources.map((r) => r.uri).join(', ') === 'skill://obsidian-tasks/SKILL.md',
         resources.map((r) => r.uri).join(', '),
     );
+    const { resourceTemplates } = await client.listResourceTemplates();
+    check(
+        'the one resource template is the skills one',
+        resourceTemplates.map((t) => t.uriTemplate).join(', ') === 'skill://{+path}',
+        resourceTemplates.map((t) => t.uriTemplate).join(', '),
+    );
+
+    // Declared by the SDK (`directoryRead`) and so answered: the skill's own
+    // folder lists its one file, and a folder in the vault is not a skill.
+    const folder = await skills.readDirectory('skill://obsidian-tasks').catch((error) => error);
+    check(
+        'the skill folder lists exactly SKILL.md',
+        Array.isArray(folder.resources) && folder.resources.map((r) => r.uri).join(', ') === 'skill://obsidian-tasks/SKILL.md',
+        folder.message ?? JSON.stringify(folder.resources),
+    );
+    const vaultFolder = await skills.readDirectory(`file://${vault}`).catch((error) => error);
+    check('a vault folder is not listed (-32602)', vaultFolder?.code === -32602, vaultFolder.message ?? 'listed');
 
     for (const uri of [
         'skill://other/SKILL.md',
         'skill://obsidian-tasks/../../../../etc/passwd',
         'skill://obsidian-tasks/%2e%2e/%2e%2e/package.json',
+        // `new URL()` folds the two above before the server sees them; an
+        // encoded slash survives that and reaches the catalog as it is.
+        'skill://obsidian-tasks/..%2F..%2Fpackage.json',
         `file://${resolve(vault, 'Tasks.md')}`,
     ]) {
         let code = null;
@@ -459,6 +510,8 @@ if (http) {
 } else {
     console.log('\n--- stdio, the root boundary');
     await checkStdioRootPinning();
+    console.log('\n--- stdio, the skill comes from the bundle');
+    await checkSkillIsBundled();
     console.log('\n--- stdio, the start');
     checkStart();
 }
