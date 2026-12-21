@@ -16,6 +16,7 @@
  * response instead of a silently wrong result.
  */
 import { McpServer } from '@modelcontextprotocol/server';
+import type { SkillsExtension } from '@modelcontextprotocol/server/ext/skills';
 import { z } from 'zod';
 
 import { resolve } from 'node:path';
@@ -64,6 +65,11 @@ export interface ServerConfig {
      * transport carried the call.
      */
     pinRoots: boolean;
+    /**
+     * The skill for the assistant (`src/skills.ts`), served next to the tools.
+     * Built once at start-up; absent, the server offers tools only.
+     */
+    skills?: SkillsExtension;
 }
 
 export function createServer(config: ServerConfig): McpServer {
@@ -205,6 +211,10 @@ export function createServer(config: ServerConfig): McpServer {
             }
         },
     );
+
+    // Before connecting, as the SDK requires; the transports connect after
+    // this factory returns.
+    config.skills?.attach(server);
 
     return server;
 }
