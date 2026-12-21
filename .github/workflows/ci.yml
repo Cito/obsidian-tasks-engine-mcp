@@ -23,6 +23,9 @@ jobs:
   test:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    # The suite takes about a minute; a hung smoke test must not hold a
+    # runner for the default six hours.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -57,6 +60,74 @@ jobs:
       - name: The invariants, over docs/
         run: node dist/cli.js --check --summary docs
 
+  # The same suite on macOS and Windows. Those are where a vault usually
+  # lives, and where the path boundary meets a file system that ignores case,
+  # junctions, drive letters and CRLF checkouts. A job of its own so the names
+  # of the Linux checks above, which main requires, stay as they are. Node 22
+  # only: the oldest supported version is the one most likely to differ, and
+  # the newer ones are covered on Linux.
+  platforms:
+    if: github.event_name != 'schedule'
+    runs-on: ${{ matrix.os }}
+    # Longer than on Linux: Windows is slower, and macOS may first wait for a
+    # runner. Not a required check on main: GitHub has twice had no macOS
+    # runner to give, and a capacity shortage must not block a merge.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      # Record how this checkout treats line endings: a Windows user's clone
+      # may well have CRLF everywhere, and the suite has to hold up to that.
+      - name: Line-ending settings of this runner
+        run: git config --global --get core.autocrlf || echo "core.autocrlf not set"
+
+      # The engine's own test data has file names that exceed Windows' old
+      # 260-character path limit, and the checkout fails without this. A
+      # Windows user cloning the repository needs the same setting; the
+      # README says so.
+      - name: Long paths (Windows)
+        if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
+
+      # Git for Windows converts to CRLF on checkout unless told otherwise —
+      # the setting most Windows users' clones have. The runner image does
+      # not, so it is set here: a build from such a clone has to pass too.
+      - name: CRLF checkout, as Git for Windows does by default
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf true
+
+      - name: Check out, engine and all
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: The submodule is actually there
+        run: test -f vendor/obsidian-tasks/manifest.json
+
+      # Without this the step above would pass and the suite would quietly
+      # test an LF checkout after all.
+      - name: The checkout really has CRLF (Windows)
+        if: runner.os == 'Windows'
+        run: git ls-files --eol tests/fixture-vault | grep -q 'w/crlf'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: The invariants, over docs/
+        run: node dist/cli.js --check --summary docs
+
   # Known advisories in what the bundle ships. Reported, not failing: most
   # runtime dependencies are there because the engine needs them, at the
   # versions it needs, so an advisory is a finding to look at — not something
@@ -68,6 +139,7 @@ jobs:
   # of the required checks on main.
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7

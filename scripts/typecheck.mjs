@@ -25,7 +25,10 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const showVendor = process.argv.includes('--vendor');
 
-const tsc = spawnSync('npx', ['tsc', '--noEmit', '--pretty', 'false'], {
+// tsc's own entry point, run by this Node: `npx` is `npx.cmd` on Windows and
+// cannot be started without a shell there.
+const tscEntry = resolve(root, 'node_modules', 'typescript', 'bin', 'tsc');
+const tsc = spawnSync(process.execPath, [tscEntry, '--noEmit', '--pretty', 'false'], {
     cwd: root,
     encoding: 'utf8',
     shell: false,

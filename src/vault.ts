@@ -71,17 +71,54 @@ export interface WalkResult {
  * while a path in the answer is spelled from the vault root either way. It
  * never widens the walk — only `root` decides what is read.
  */
-export function findMarkdownFiles(root: string, vaultRoot: string = root): WalkResult {
+/** Turns a path into the real one, links resolved. */
+type RealPath = (path: string) => string;
+
+/**
+ * The one resolver a vault is walked with — boundary, link targets and the
+ * set of directories read must all come from the same one, or they stop
+ * comparing.
+ *
+ * `.native` asks the operating system, which spells a path as the disk does.
+ * The JavaScript `realpathSync` keeps the letter case it was given, so on
+ * macOS and Windows a root named `/users/me/vault` and a link resolved to
+ * `/Users/me/Vault/…` did not compare as inside, and every link inside was
+ * "leading out". But `.native` fails outright on some Windows drives that
+ * bypass the mount manager (RAM disks, some encrypted or FUSE-style mounts);
+ * there the JavaScript one is the only one that works at all.
+ */
+function realPathFor(root: string): RealPath {
+    try {
+        realpathSync.native(root);
+        return realpathSync.native;
+    } catch {
+        return realpathSync;
+    }
+}
+
+/** Whether a scope's real path lies inside the vault's real path. A path
+ * that cannot be resolved is let through here: the walk reports it. */
+function scopeStaysInside(start: string, vaultRoot: string, real: RealPath): boolean {
+    try {
+        return isInside(real(start), real(vaultRoot));
+    } catch {
+        return true;
+    }
+}
+
+export function findMarkdownFiles(root: string, vaultRoot: string = root, real: RealPath = realPathFor(root)): WalkResult {
     const files: string[] = [];
     const problems: string[] = [];
     let boundary: string;
+    let realVaultRoot: string;
     try {
-        boundary = realpathSync(root);
+        boundary = real(root);
+        realVaultRoot = real(vaultRoot);
     } catch (error) {
         const where = vaultRelative(root, vaultRoot);
         return { files, problems: [`${where}: ${describeProblem(error)} — this directory was skipped.`] };
     }
-    walk(root, { boundary, vaultRoot, visited: new Set([boundary]), files, problems });
+    walk(root, { boundary, real, vaultRoot, realVaultRoot, visited: new Set([boundary]), files, problems });
     return { files, problems };
 }
 
@@ -89,8 +126,12 @@ export function findMarkdownFiles(root: string, vaultRoot: string = root): WalkR
 interface Walk {
     /** Resolved real path of the walk's root. Nothing above it is read. */
     boundary: string;
+    /** The resolver every real path in this walk comes from. */
+    real: RealPath;
     /** Vault root the problems are named against. Reporting only. */
     vaultRoot: string;
+    /** Its real path, for naming a real path: `/var` is `/private/var` on macOS. */
+    realVaultRoot: string;
     /** Real paths already read, against links that loop. */
     visited: Set<string>;
     files: string[];
@@ -98,7 +139,7 @@ interface Walk {
 }
 
 function walk(dir: string, state: Walk): void {
-    const { boundary, vaultRoot, visited, files, problems } = state;
+    const { boundary, real: realPath, vaultRoot, realVaultRoot, visited, files, problems } = state;
     const report = (path: string, what: string) => problems.push(`${vaultRelative(path, vaultRoot)}: ${what}`);
 
     let entries: Dirent[];
@@ -109,13 +150,22 @@ function walk(dir: string, state: Walk): void {
         return;
     }
     for (const entry of entries) {
+        // iCloud Drive before macOS 14 replaced a note it had not downloaded
+        // with a hidden stub, `.Note.md.icloud`. Obsidian does not see that
+        // note either, so the result is still Obsidian's — but its tasks are
+        // missing, and that is said rather than skipped with the dot files.
+        const stub = /^\.(.+\.md)\.icloud$/.exec(entry.name);
+        if (stub) {
+            report(join(dir, stub[1]), 'not downloaded from iCloud — any tasks in it are missing.');
+            continue;
+        }
         if (entry.name.startsWith('.')) continue; // .obsidian, .trash, .git
         const path = join(dir, entry.name);
         const isLink = entry.isSymbolicLink();
         let target = path;
         if (isLink) {
             try {
-                target = realpathSync(path);
+                target = realPath(path);
             } catch (error) {
                 // A broken link, or one whose target cannot be looked at.
                 report(path, `${describeProblem(error)} — this link was skipped.`);
@@ -138,7 +188,7 @@ function walk(dir: string, state: Walk): void {
         if (isDirectory) {
             let real: string;
             try {
-                real = isLink ? target : realpathSync(path);
+                real = isLink ? target : realPath(path);
             } catch (error) {
                 report(path, `${describeProblem(error)} — this directory was skipped.`);
                 continue;
@@ -146,7 +196,7 @@ function walk(dir: string, state: Walk): void {
             if (visited.has(real)) {
                 // Two links to the same directory would read every task in it
                 // twice; a link to an ancestor would never end at all.
-                report(path, `leads to ${vaultRelative(real, vaultRoot)}, which was read already — skipped.`);
+                report(path, `leads to ${vaultRelative(real, realVaultRoot)}, which was read already — skipped.`);
                 continue;
             }
             visited.add(real);
@@ -187,13 +237,21 @@ export function readVault(
             problems.push(`scope '${scope}' leads outside the vault — skipped.`);
             continue;
         }
+        const real = realPathFor(vaultRoot);
+        // The text check above stops `..`; a scope that is itself a link out
+        // of the vault passes it, and the walk would then take the link's
+        // target as its boundary and read all of it. So compare real paths.
+        if (scope && !scopeStaysInside(start, vaultRoot, real)) {
+            problems.push(`scope '${scope}' leads outside the vault — skipped.`);
+            continue;
+        }
         if (!isDirectory(start)) {
             // Do not silently return nothing: a misspelled scope would
             // otherwise look like a vault without tasks.
             problems.push(`${vaultRelative(start, vaultRoot)}: not a directory — this scope was skipped.`);
             continue;
         }
-        const walked = findMarkdownFiles(start, vaultRoot);
+        const walked = findMarkdownFiles(start, vaultRoot, real);
         problems.push(...walked.problems);
         for (const file of walked.files) {
             fileCount++;

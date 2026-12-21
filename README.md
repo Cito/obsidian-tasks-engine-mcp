@@ -211,6 +211,14 @@ git submodule update --init --depth 1
 > `vendor/obsidian-tasks` empty and the build fails immediately — the
 > submodule *is* the engine. Use the clone command above.
 
+> **On Windows, allow long paths first.** The engine's test data has file
+> names longer than Windows' old 260-character limit, and without this
+> setting the clone stops halfway with "unable to create file":
+>
+> ```powershell
+> git config --global core.longpaths true
+> ```
+
 > **`dist/` is not in the repo** (see `.gitignore`). After a fresh clone and
 > after every `git pull`, `npm install && npm run build` has to have run, or
 > `dist/server.js` will not be there and the server will silently fail to
