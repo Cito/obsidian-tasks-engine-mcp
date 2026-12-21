@@ -169,8 +169,9 @@ the roots it was given — a symbolic link pointing out of the vault is skipped,
 not followed, and a call may not name a directory outside them unless a person
 allowed that at the command line. It returns tasks — with `show tree`, the
 list items nested under them too — and nothing else from the files it reads,
-says its problems in the vault's own terms rather than in absolute paths, marks everything that came out of the vault as read data
-rather than as instructions, never evaluates JavaScript from a query unless a
+says its problems in the vault's own terms rather than in absolute paths,
+marks everything that came out of the vault as read data rather than as
+instructions, never evaluates JavaScript from a query unless a
 human turns it on at the command line, and never writes. `-scope` narrows it
 to part of a vault, `--summary` keeps task text out of anything that gets
 logged. The full risk model — what
@@ -178,6 +179,13 @@ could go wrong and which code prevents it — is in
 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** under "Security is a goal of
 the same rank as correctness". Found a way around it? Please report it
 privately, as described in **[SECURITY.md](SECURITY.md)**.
+
+> **`show tree` shows a task's whole subtree, filters or not.** As in
+> Obsidian, the items nested under a matching task come along whether or
+> not they match the query: `tags do not include #private` hides a private
+> *task*, but not a private *subtask* or note under a task that matches.
+> When something must stay out of an answer, leave out `show tree` — and
+> check that the vault's global query does not turn it on.
 
 What is open, as opposed to ruled out, is in
 **[docs/TODO.md](docs/TODO.md)** — itself written in the Tasks format, and

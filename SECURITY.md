@@ -35,7 +35,9 @@ Anything that breaks one of the guarantees the server makes:
   reach a response — through a symbolic link, `..`, a crafted `rootDirs` or
   `-scope`, or any other path.
 - **Something other than tasks leaves the vault** — frontmatter, surrounding
-  note text, or an absolute path in a result or an error message.
+  note text, or an absolute path in a result or an error message. The list
+  items nested under a matching task, when `show tree` is on, are the one
+  deliberate exception (next section).
 - **A request reaches the host**: code execution, a shell, a network call,
   or `filter by function` running without `--enable-js`.
 - **The vault is written to**, in any way.
@@ -50,6 +52,10 @@ Anything that breaks one of the guarantees the server makes:
 - **What an operator switched on deliberately.** `--enable-js` runs arbitrary
   JavaScript from queries and `--allow-any-root` lets the caller choose any
   directory — both by design, both off by default.
+- **The subtree under `show tree`.** The items nested under a matching
+  task come out whether or not they match the query's filters, as in
+  Obsidian — documented in the README and in docs/ARCHITECTURE.md. Anything
+  that is *not* nested under a matching task coming out still counts.
 - **The limits documented as such** in docs/ARCHITECTURE.md under "Risks that
   have no fix here, only honesty": task text reaching the model, output
   outliving the query, a model being talked round by instructions written in a
