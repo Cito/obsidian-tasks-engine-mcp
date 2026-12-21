@@ -17,7 +17,7 @@
  * bundle, the third-party notices it needs, the licence, the README and the
  * skill. No source, no tests, no vendor tree.
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -68,7 +68,12 @@ rmSync(target, { recursive: true, force: true });
 for (const [from, to] of contents) {
     mkdirSync(dirname(resolve(target, to)), { recursive: true });
     cpSync(resolve(root, from), resolve(target, to));
+    // npm packs the modes it finds. A checkout made under a strict umask has
+    // owner-only files, and the package would hand those on; set what every
+    // published file should have. (No effect on Windows, which has no modes.)
+    chmodSync(resolve(target, to), 0o644);
 }
-writeFileSync(resolve(target, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+writeFileSync(resolve(target, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o644 });
+chmodSync(resolve(target, 'package.json'), 0o644);
 
 console.log(`package/  ${manifest.name}@${manifest.version}, ${contents.length + 1} files`);
