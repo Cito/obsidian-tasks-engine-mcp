@@ -2,6 +2,7 @@
  * The npm package as a user gets it: packed, installed, started.
  *
  *   npm run test:package
+ *   npm run test:package -- --keep DIR   # and leave the tested tarball in DIR
  *
  * `npm test` proves the bundle in `dist/`; this proves what reaches people
  * through `npx`. It packs `package/` (see scripts/package.mjs) the way
@@ -9,10 +10,14 @@
  * installs it into a throwaway folder, runs the command through `npm exec` —
  * the machinery behind `npx` — and runs the MCP smoke test against the
  * installed copy. Nothing goes over the network: the package has no
- * dependencies and the tarball is a local file.
+ * dependencies and the tarball is a local file. npm's cache for all of it
+ * lives in the throwaway folder too, so a run leaves nothing behind.
+ *
+ * `--keep` is for the release workflow: it publishes exactly the tarball
+ * that passed here, not one packed again afterwards.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,18 +41,33 @@ function check(what, ok, detail = '') {
     if (!ok) failures++;
 }
 
+const keepIndex = process.argv.indexOf('--keep');
+const keep = keepIndex >= 0 ? process.argv[keepIndex + 1] : undefined;
+if (keepIndex >= 0 && !keep) {
+    console.error('--keep needs a directory.');
+    process.exit(2);
+}
+
 /**
- * npm is `npm.cmd` on Windows, which Node only starts through a shell. The
- * arguments here are paths under the temp folder and fixed words, so the
- * shell has nothing to interpret.
+ * The npm that runs this script, started directly with Node. Spawning `npm`
+ * by name would need a shell on Windows (it is `npm.cmd` there), and a shell
+ * splits a path with a space in it — a repository under `C:\Users\Jane Doe`.
  */
+const npmCli = process.env.npm_execpath;
+if (!npmCli) {
+    console.error('Run this as `npm run test:package`: it uses the npm that runs it (npm_execpath).');
+    process.exit(2);
+}
+
+const work = mkdtempSync(join(tmpdir(), 'obsidian-tasks-package-'));
+const cache = join(work, 'npm-cache');
+
 function npm(args, cwd) {
-    const result = spawnSync('npm', args, { cwd, encoding: 'utf8', shell: process.platform === 'win32' });
+    const result = spawnSync(process.execPath, [npmCli, '--cache', cache, ...args], { cwd, encoding: 'utf8' });
     if (result.error) throw result.error;
     return result;
 }
 
-const work = mkdtempSync(join(tmpdir(), 'obsidian-tasks-package-'));
 try {
     console.log('The packed package');
     const packed = npm(['pack', resolve(root, 'package'), '--pack-destination', work, '--json'], root);
@@ -103,7 +123,18 @@ try {
         { encoding: 'utf8' },
     );
     const summary = smoke.stdout.trim().split('\n').pop();
-    check(`the smoke test passes (${summary})`, smoke.status === 0, smoke.stdout.split('\n').filter((l) => l.includes('FAIL')).join('\n'));
+    // A crash fails no check and prints no FAIL line; its cause is on stderr.
+    const why = [
+        ...smoke.stdout.split('\n').filter((line) => line.includes('FAIL')),
+        ...smoke.stderr.trim().split('\n').slice(-15),
+    ].join('\n');
+    check(`the smoke test passes (${summary})`, smoke.status === 0, why);
+
+    if (keep && failures === 0) {
+        mkdirSync(keep, { recursive: true });
+        copyFileSync(tarball, join(keep, info.filename));
+        console.log(`\nKept ${join(keep, info.filename)}`);
+    }
 } finally {
     rmSync(work, { recursive: true, force: true });
 }

@@ -71,7 +71,9 @@ for (const [from, to] of contents) {
     // npm packs the modes it finds. A checkout made under a strict umask has
     // owner-only files, and the package would hand those on; set what every
     // published file should have. (No effect on Windows, which has no modes.)
-    chmodSync(resolve(target, to), 0o644);
+    // The command itself executable, as a bin is by convention; npm sets that
+    // on install anyway, other installers may not.
+    chmodSync(resolve(target, to), to === manifest.bin[source.name] ? 0o755 : 0o644);
 }
 writeFileSync(resolve(target, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o644 });
 chmodSync(resolve(target, 'package.json'), 0o644);

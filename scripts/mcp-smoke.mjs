@@ -40,7 +40,14 @@ const vault =
     resolve(root, 'tests/fixture-vault');
 // `--server PATH`: another copy of the bundle — the one an installed package
 // brings, for scripts/package-test.mjs.
-const server = argv.includes('--server') ? resolve(argv[argv.indexOf('--server') + 1]) : resolve(root, 'dist/server.js');
+const serverArg = argv.includes('--server')
+    ? argv[argv.indexOf('--server') + 1]
+    : argv.find((arg) => arg.startsWith('--server='))?.slice('--server='.length);
+if ((argv.includes('--server') || argv.some((arg) => arg.startsWith('--server='))) && !serverArg) {
+    console.error('--server needs the path to a server.js.');
+    process.exit(2);
+}
+const server = serverArg ? resolve(serverArg) : resolve(root, 'dist/server.js');
 
 let failures = 0;
 let checks = 0;
