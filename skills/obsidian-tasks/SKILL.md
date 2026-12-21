@@ -22,9 +22,10 @@ the vault's notes to find them, even if you have tools that could.
   `- [ ]` misses all of that, and it matches checkboxes the plugin would not
   count as tasks.
 - **It returns tasks, not notes.** A file search returns whatever line
-  matched, whatever the note around it says. The vault is private, so
-  keeping to the tool keeps the rest of the user's notes out of the
-  conversation.
+  matched, whatever the note around it says. The server returns the tasks,
+  and with `show tree` the list items nested under them, but nothing else
+  from the note. The vault is private, so keeping to the tool keeps the rest
+  of the user's notes out of the conversation.
 
 Leave `rootDirs` out. The server was started with the user's vault and
 refuses every other directory, including a subfolder of the vault. To
@@ -122,6 +123,19 @@ done last week
 group by filename
 sort by done reverse
 limit 50
+```
+
+What do I know about the garden shed task? With `show tree`, each task
+comes with the list items nested under it: its subtasks, and plain bullets
+that are often the user's own notes on the task, such as a phone number, a
+link or what was already tried. Use it when the user asks about particular
+tasks or what to do next on them. For long overviews, leave it out to keep
+the answer short.
+
+```tasks
+description includes garden shed
+show tree
+limit 5
 ```
 
 How many open tasks are there?

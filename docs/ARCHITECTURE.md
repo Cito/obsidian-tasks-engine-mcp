@@ -177,6 +177,12 @@ A vault is mostly not tasks. The server must be a narrow window onto the
 - **The result is built from `Task` objects, never from file contents.** Whole
   files are read, held for the length of one query and dropped; `keepSources`
   exists only for the invariant check and is off for every query.
+- **Under `show tree`, a task brings its nested list items along** — subtasks
+  and plain bullets alike, as Obsidian draws them. That is deliberate: a
+  bullet under a task is usually a note on it (a phone number, a link, what
+  was tried), and an answer without it is poorer. The bar is the list tree:
+  what is nested under a matching task comes out, the paragraphs around it
+  and every other list do not. Without `show tree`, only task lines.
 - **`includeDetails` is a projection, not a dump.** `TaskDetails` in
   `src/engine.ts` lists its fields one by one. This matters more than it looks:
   a `Task` carries its `TasksFile`, and that carries the file's entire

@@ -107,6 +107,11 @@ console.log('\nList tree');
 
     const flat = await ask('path includes Tree\nnot done');
     check('without show tree the list stays flat', !/\n {4}- /.test(flat.markdown), flat.markdown);
+    check(
+        'and a list item without a checkbox comes out only with show tree',
+        !flat.markdown.includes('An ordinary list item'),
+        flat.markdown,
+    );
 }
 
 console.log('\nColumn views and group counts');

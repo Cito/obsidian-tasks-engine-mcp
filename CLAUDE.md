@@ -62,12 +62,17 @@ line in the same commit as the pin, not afterwards.
   HTTP is in play. Any new path that reaches the file system goes through the
   same check. Think of `~/Documents/tax-2024.md`: also Markdown, also full of
   `- [ ]` lines.
-- **Nothing from inside the vault comes out but tasks.** The answer is built
-  from `Task` objects, never from file contents, and `includeDetails` emits the
-  field-by-field projection `TaskDetails` in `src/engine.ts` — *not* the task
-  object, which carries its file's whole `CachedMetadata`, frontmatter
-  included. Widening `TaskDetails` or serialising an engine object wholesale is
-  a disclosure decision, not a convenience.
+- **Nothing from inside the vault comes out but tasks** — and, with
+  `show tree`, the list items nested under a matching task. Those are wanted:
+  a plain bullet under a task is usually the user's note on it, context the
+  task needs. They come from the engine's list tree, never from file
+  contents, and nothing that is not nested under a matching task does.
+  The answer is built from `Task` objects, never from file contents, and
+  `includeDetails` emits the field-by-field projection `TaskDetails` in
+  `src/engine.ts` — *not* the task object, which carries its file's whole
+  `CachedMetadata`, frontmatter included. Widening `TaskDetails` or
+  serialising an engine object wholesale is a disclosure decision, not a
+  convenience.
 - **Nothing from a request may reach the host.** `filter by function`
   evaluates arbitrary JavaScript in this process; it stays off over MCP
   (`src/server.ts` never sets `enableJs`) and that is deliberate, not an

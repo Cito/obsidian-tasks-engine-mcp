@@ -106,6 +106,8 @@ export function createServer(config: ServerConfig): McpServer {
                 'quotation marks and therefore finds nothing. Quotes belong only around the ' +
                 'operands of a boolean expression, such as ' +
                 '`(not done) AND (due before tomorrow)`, and inside `regex matches /…/`.\n\n' +
+                'With `show tree`, each task is followed by the list items nested under it — ' +
+                'subtasks, and plain bullets that are often the user\'s notes on the task.\n\n' +
                 'The response always explains the query; lines that were not understood are ' +
                 'reported as errors instead of being silently dropped. Use `explain_query` to ' +
                 'check a query before running it — it does not read a vault, and ' +
