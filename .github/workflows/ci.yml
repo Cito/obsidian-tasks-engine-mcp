@@ -80,6 +80,14 @@ jobs:
       - name: Line-ending settings of this runner
         run: git config --global --get core.autocrlf || echo "core.autocrlf not set"
 
+      # The engine's own test data has file names that exceed Windows' old
+      # 260-character path limit, and the checkout fails without this. A
+      # Windows user cloning the repository needs the same setting; the
+      # README says so.
+      - name: Long paths (Windows)
+        if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
+
       - name: Check out, engine and all
         uses: actions/checkout@v7
         with:
