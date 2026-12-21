@@ -231,7 +231,8 @@ They are all invisible and otherwise cost an afternoon:
 ## Releasing
 
 From v0.2.0 on, users get the server from npm, as
-`npx -y obsidian-tasks-engine-mcp`. The package is not the repository: `scripts/package.mjs` assembles it in
+`npx -y obsidian-tasks-engine-mcp@X.Y.Z` — with the version named, so that
+an update is their decision. The package is not the repository: `scripts/package.mjs` assembles it in
 `package/` from a finished build — the bundled server, the third-party
 notices, the licence, the README and the user skill, with a manifest that
 declares no dependencies, because the bundle already contains them all. The
@@ -247,7 +248,9 @@ workflow refuses a tag that is unsigned, unverified by GitHub, or not on
 `main`:
 
 1. Version in `package.json` (and `package-lock.json`, via
-   `npm version --no-git-tag-version X.Y.Z`), release notes, merged to `main`.
+   `npm version --no-git-tag-version X.Y.Z`), the same version in every
+   `obsidian-tasks-engine-mcp@…` the README's setup shows (`npm test` fails
+   while they differ), release notes, merged to `main`.
 2. `git tag -s vX.Y.Z -m "vX.Y.Z"` on that commit, `git push origin vX.Y.Z`.
 3. The workflow checks the tag and that it matches `package.json`, runs the
    whole suite and the package test again, and publishes exactly the tarball

@@ -8,7 +8,7 @@ answered by the real Obsidian Tasks query engine.**
 [![CI](https://github.com/Cito/obsidian-tasks-engine-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Cito/obsidian-tasks-engine-mcp/actions/workflows/ci.yml)
 [![Obsidian Tasks 8.7.0](https://img.shields.io/badge/Obsidian%20Tasks-8.7.0-7C3AED?logo=obsidian&logoColor=white)](https://github.com/obsidian-tasks-group/obsidian-tasks)
 [![MCP](https://img.shields.io/badge/MCP-stdio%20%7C%20HTTP-111111?logo=modelcontextprotocol&logoColor=white)](https://modelcontextprotocol.io)
-[![Node.js ≥ 22](https://img.shields.io/badge/Node.js-%E2%89%A5%2022-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Node.js ≥ 22.12](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.12-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/github/license/Cito/obsidian-tasks-engine-mcp)](LICENSE)
 
 </div>
@@ -193,6 +193,164 @@ queryable with the server.
 
 ## Setup
 
+You need **[Node.js](https://nodejs.org) 22.12 or newer** — nothing else. The
+server comes from npm the first time your assistant app starts it; there is
+nothing to clone or build.
+
+Every app below runs the same command:
+
+```bash
+npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault
+```
+
+`/path/to/vault` is your vault's top folder — the one with the `.obsidian`
+folder in it — written out in full: an app does not expand `~`. Repeat
+`-root` for more vaults. To see that Node and the package
+work, run `npx -y obsidian-tasks-engine-mcp@0.2.0 --version` in a terminal first.
+
+> **Installed Node just now? Restart the app completely.** An app that was
+> already running does not see a newly installed Node, and then cannot start
+> `npx` at all.
+
+### Claude Desktop
+
+Settings → Developer → **Edit Config** opens `claude_desktop_config.json`. Put
+the `obsidian-tasks` entry into its `mcpServers` — if the file already has one,
+add the entry there rather than a second block:
+
+```json
+{
+  "mcpServers": {
+    "obsidian-tasks": {
+      "command": "npx",
+      "args": ["-y", "obsidian-tasks-engine-mcp@0.2.0", "-root", "/path/to/vault"]
+    }
+  }
+}
+```
+
+Quit Claude Desktop completely and start it again. If the server does not
+appear, its log is `mcp-server-obsidian-tasks.log` in `~/Library/Logs/Claude`
+(macOS) or `%APPDATA%\Claude\logs` (Windows).
+
+The same `mcpServers` block works in most other apps that take a JSON
+configuration — Gemini CLI's `~/.gemini/settings.json`, for instance.
+
+### Claude Code
+
+```bash
+claude mcp add --scope user obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault
+```
+
+Everything after `--` is the command; `--scope user` makes it available in
+every project. (On Windows, if `npx` is not found:
+`… -- cmd /c npx -y obsidian-tasks-engine-mcp@0.2.0 -root C:/path/to/vault`.)
+
+### VS Code with GitHub Copilot
+
+In `~/.copilot/mcp-config.json` (or via the command palette, **MCP: Add
+Server** → Command (stdio), saved under Global → Copilot Global):
+
+```json
+{
+  "mcpServers": {
+    "obsidian-tasks": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "obsidian-tasks-engine-mcp@0.2.0", "-root", "/path/to/vault"],
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+Copilot starts it on its own; if it does not, **MCP: List Servers** →
+`obsidian-tasks` → Start Server, and its Show Output says why. Ask in Copilot
+Chat in **Agent** mode.
+
+### Codex CLI
+
+```bash
+codex mcp add obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault
+```
+
+or in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.obsidian-tasks]
+command = "npx"
+args = ["-y", "obsidian-tasks-engine-mcp@0.2.0", "-root", "/path/to/vault"]
+```
+
+### On Windows
+
+- In JSON and in Codex's TOML, **a backslash has to be doubled** —
+  `"C:\\Users\\you\\Vault"` — or written as a forward slash,
+  `"C:/Users/you/Vault"`. A single `\` is a syntax error, and the app will not
+  start the server.
+- **In PowerShell**, typing `npx` may fail with "running scripts is disabled
+  on this system": PowerShell blocks npm's script wrappers by default. Type
+  `npx.cmd` instead, or use the Command Prompt. Apps are not affected.
+- If an app reports that it cannot find `npx` although a terminal can, and a
+  restart did not help, write `"command": "cmd"` with
+  `"args": ["/c", "npx", "-y", "obsidian-tasks-engine-mcp@0.2.0", "-root", …]`.
+
+### Updates
+
+The command names a version, and that is deliberate: new code reaches your
+vault only when you decide it should. To update, read the
+[release notes](https://github.com/Cito/obsidian-tasks-engine-mcp/releases),
+change the number in the app's configuration and restart the app. Fixes,
+security fixes included, go into the latest release only
+([SECURITY.md](SECURITY.md)), so do not stay behind for long.
+
+Leaving the version out (`npx -y obsidian-tasks-engine-mcp`) makes every
+restart run whatever is newest on npm. That saves the edit, and means a
+release nobody on your side has looked at runs against your vault.
+
+Each version is built and published by this repository's release workflow,
+from a signed tag; its page on npmjs.com shows the
+[provenance](https://docs.npmjs.com/generating-provenance-statements) — the
+commit and the workflow run it came from — for anyone who wants to check.
+
+**Starting through `npx` needs a connection to npm**, even with a version
+named: `npx` asks the registry on every start, and without a network it waits
+about a minute before falling back to its cached copy — longer than some apps
+wait for a server. To work offline, install it once,
+`npm install -g obsidian-tasks-engine-mcp@0.2.0`, and use
+`"command": "obsidian-tasks-engine-mcp"` with only the server's own arguments
+(`"-root", "/path/to/vault"`).
+
+### If you use Node through fnm, nvm or volta
+
+Version managers put `node` on the `PATH` of a terminal only, and an app
+started from the desktop does not see it. Tell the app where it is, with a
+path that stays put:
+
+- **fnm** keeps a stable folder for its default version (`fnm default`):
+  `aliases/default` inside the folder `fnm env` names as `FNM_DIR` — with
+  `bin` added on macOS and Linux, where it usually is
+  `~/.local/share/fnm/aliases/default/bin`. Not the path `command -v npx` or
+  `(Get-Command npx).Source` shows in a terminal: that lies under
+  `fnm_multishells` and is gone once the terminal closes.
+- **nvm:** `command -v npx` names the folder of the version in use — it stops
+  working when that version is uninstalled.
+
+On macOS and Linux, give `npx` from that folder as the command, and the same
+folder to the server's `PATH`, so that `npx` finds the `node` beside it
+(paths written out in full):
+
+```
+"command": "/home/you/.local/share/fnm/aliases/default/bin/npx",
+"env": { "PATH": "/home/you/.local/share/fnm/aliases/default/bin:/usr/bin:/bin" },
+```
+
+On Windows, `npx.cmd` from that folder as the command is enough.
+
+### From source
+
+For working on the server, or to run the CLI below:
+
 ```bash
 git clone --recurse-submodules https://github.com/Cito/obsidian-tasks-engine-mcp.git obsidian-tasks-engine-mcp
 cd obsidian-tasks-engine-mcp
@@ -208,7 +366,7 @@ git submodule update --init --depth 1
 
 > **`--recurse-submodules` is not optional, and GitHub's "Download ZIP" does
 > not include submodules.** A ZIP, or a plain `git clone`, leaves
-> `vendor/obsidian-tasks` empty and the build fails immediately — the
+> `vendor/obsidian-tasks` empty, and the build stops and says so — the
 > submodule *is* the engine. Use the clone command above.
 
 > **On Windows, allow long paths first.** The engine's test data has file
@@ -224,13 +382,9 @@ git submodule update --init --depth 1
 > `dist/server.js` will not be there and the server will silently fail to
 > start.
 
-To see that it starts, `node dist/server.js --version` names this version and
-the engine's (put that line in a bug report); `--help` lists the options.
-
-This is all that setup is, for both ways of running the server below: the
-build produces `dist/server.js`, and how it is then reached — started by the
-client over stdio, or running as a service on a port — is a matter of
-configuration, not of installing anything further.
+A build is started as `node dist/server.js` with the same options as the
+`npx` command above — in an app's configuration, `"command": "node"` and the
+full path to `dist/server.js` as the first argument.
 
 ## Usage
 
@@ -270,27 +424,15 @@ This is the default and needs no flag. The client starts the server itself,
 so there is nothing to launch or keep alive:
 
 ```bash
-node dist/server.js -root /path/to/vault -root /path/to/second-vault
-node dist/server.js -root /path/to/vault -scope Subfolder/
+npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault -root /path/to/second-vault
+npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault -scope Subfolder/
 ```
 
-Most clients are configured with a block like this:
-
-```json
-{
-  "mcpServers": {
-    "obsidian-tasks": {
-      "command": "node",
-      "args": ["/path/to/obsidian-tasks-engine-mcp/dist/server.js",
-               "-root", "/path/to/vault"]
-    }
-  }
-}
-```
+How each app is configured to run it is under [Setup](#setup).
 
 Call shape, tool names and parameters are deliberately those of the older
 Obsidian Tasks MCP server written in Go: switching over means swapping the
-`command` line in the MCP configuration and nothing else.
+server's `command` and `args` in the MCP configuration and nothing else.
 
 #### Over HTTP
 
@@ -299,7 +441,7 @@ Obsidian Tasks MCP server written in Go: switching over means swapping the
 only connects to it — so unlike stdio, running it is a step of its own.
 
 ```bash
-node dist/server.js -root /path/to/vault --http 3000
+npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault --http 3000
 ```
 
 It stays in the foreground and reports the endpoint on stderr:
@@ -308,7 +450,8 @@ It stays in the foreground and reports the endpoint on stderr:
 MCP over Streamable HTTP on http://127.0.0.1:3000/mcp
 ```
 
-Point the client at exactly that URL:
+Point the client at exactly that URL — in apps that connect to a server by
+URL, usually like this:
 
 ```json
 {
@@ -345,8 +488,7 @@ and it stops when you log out unless you ask otherwise:
 Description=Obsidian Tasks MCP server
 
 [Service]
-ExecStart=/usr/bin/node /path/to/obsidian-tasks-engine-mcp/dist/server.js \
-          -root /path/to/vault --http 3000
+ExecStart=/usr/bin/npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault --http 3000
 Restart=on-failure
 
 [Install]
@@ -360,11 +502,12 @@ systemctl --user status obsidian-tasks-mcp     # is it up?
 journalctl --user -u obsidian-tasks-mcp -f     # what is it saying?
 ```
 
-> **`ExecStart` needs the absolute path to `node`, and systemd does not see
+> **`ExecStart` needs the absolute path to `npx`, and systemd does not see
 > your shell's `PATH`.** If you manage Node versions with `fnm`, `nvm`, `asdf`
-> or `volta`, `/usr/bin/node` is either missing or a different version than
-> the one you build with. `command -v node` names the one you are actually
-> using — put that path in the unit.
+> or `volta`, `/usr/bin/npx` is either missing or belongs to a different Node.
+> `command -v npx` names the one you are actually using — put that path in the
+> unit, and its folder in an `Environment=PATH=…:/usr/bin` line, so that `npx`
+> finds the `node` beside it.
 
 `systemctl --user` services stop when your last session ends; `loginctl
 enable-linger $USER` keeps them running across logouts and from boot.
@@ -399,7 +542,7 @@ another. On a shared machine, a devbox or a container where that matters, set
 an environment variable before starting the server:
 
 ```bash
-OBSIDIAN_TASKS_MCP_TOKEN=$(openssl rand -hex 32) node dist/server.js -root /path/to/vault --http 3000
+OBSIDIAN_TASKS_MCP_TOKEN=$(openssl rand -hex 32) npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault --http 3000
 ```
 
 Every request then needs `Authorization: Bearer <token>`; anything else is
@@ -429,18 +572,28 @@ query and *what to do with the answer*:
 - keep results short with `limit`, count with `limit 0`, and read the
   response's warnings before answering.
 
-For Claude Code, link it into your personal skills, so that a `git pull`
-keeps it current:
+Skills are an open format that many assistants read. With the GitHub CLI,
+for your user account, naming your assistant (`claude-code`, `github-copilot`,
+`codex`, `cursor`, `gemini-cli`, …):
+
+```bash
+gh skill install Cito/obsidian-tasks-engine-mcp skills/obsidian-tasks --agent claude-code --scope user
+```
+
+It takes the skill from the latest release;
+`gh skill preview Cito/obsidian-tasks-engine-mcp skills/obsidian-tasks` shows
+it first. Without the GitHub CLI,
+[`npx skills`](https://github.com/vercel-labs/skills) does the same:
+`npx skills add Cito/obsidian-tasks-engine-mcp --skill obsidian-tasks -g -a claude-code`.
+From a clone, link the folder instead, so that a `git pull` keeps it current:
 
 ```bash
 mkdir -p ~/.claude/skills
 ln -s "$PWD/skills/obsidian-tasks" ~/.claude/skills/obsidian-tasks
 ```
 
-Other clients that support Agent Skills take the same folder; see their
-documentation for where it goes. Every example query block in the skill
-is run by the self-check, so an example the engine stops understanding
-fails the tests.
+Every example query block in the skill is run by the self-check, so an
+example the engine stops understanding fails the tests.
 
 ### The directories a call may name
 
@@ -465,7 +618,7 @@ not depending on which transport carried the call is not a boundary.
 If you do want the caller to pick freely, say so where a person is:
 
 ```bash
-node dist/server.js -root /path/to/vault --allow-any-root
+npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault --allow-any-root
 ```
 
 It is refused together with `--http`, and a server started with no `-root` at
@@ -488,7 +641,7 @@ would call the file `Move/Checklist.md` — and a `path includes Projects/` woul
 come up empty there.
 
 ```bash
-node dist/server.js -root /path/to/vault -scope Projects
+npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault -scope Projects
 ```
 
 A scope that does not exist, and a scope containing `..`, produce an entry
@@ -507,6 +660,9 @@ and over `--http` the server listens on loopback only and answers no `rootDirs`
 beyond the ones it was started with.
 
 ### As a CLI for testing
+
+The CLI is not in the npm package; it comes with a build
+[from source](#from-source).
 
 ```bash
 node dist/cli.js [--enable-js] [--scope SUBPATH] <vault-directory>... <query-file>
@@ -527,6 +683,8 @@ in the plugin: the setting lives in Obsidian's vault-local app storage and
 cannot be read from outside.
 
 ### Checking your own vault
+
+From a build [from source](#from-source):
 
 ```bash
 npm run check -- /path/to/vault
