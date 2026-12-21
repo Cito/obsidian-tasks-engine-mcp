@@ -60,6 +60,11 @@ jobs:
       - name: The invariants, over docs/
         run: node dist/cli.js --check --summary docs
 
+      # What npx hands a user: packed, installed, started, and the MCP smoke
+      # test run against the installed copy. scripts/package-test.mjs.
+      - name: The npm package
+        run: npm run test:package
+
       # npx only warns when Node is older than `engines`. The bundle then has
       # to say so itself, before anything in it can fail on the old Node with
       # a message that names neither. The bundle built above, run on Node 20:
@@ -147,6 +152,10 @@ jobs:
 
       - name: The invariants, over docs/
         run: node dist/cli.js --check --summary docs
+
+      # Above all for Windows, where npm wraps the command in a .cmd file.
+      - name: The npm package
+        run: npm run test:package
 
   # Known advisories in what the bundle ships. Reported, not failing: most
   # runtime dependencies are there because the engine needs them, at the

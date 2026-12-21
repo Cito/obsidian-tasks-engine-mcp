@@ -9,6 +9,7 @@ npm run check -- /path/to/vault       # only the invariants, against a real vaul
 node scripts/mcp-smoke.mjs [vault]           # the MCP layer over real stdio
 node scripts/mcp-smoke.mjs --http [vault]    # the same over Streamable HTTP
 node scripts/mcp-smoke.mjs --era modern      # only one of the two protocol eras
+npm run test:package                         # the npm package: pack, install, start
 ```
 
 Four layers, each able to do something different:
@@ -50,6 +51,7 @@ What is checked, therefore, is only what this project contributes:
 | `tests/conformance.ts` | `src/metadata.ts` and the shim against real Obsidian data |
 | `scripts/mcp-smoke.mjs` | the MCP layer against a real server: tool list, call, error case, the `<vault-content>` fence around what was read — over both transports (stdio, Streamable HTTP) and in both protocol eras (the 2025 `initialize` handshake and 2026-07-28), four combinations in all; over stdio the `rootDirs` boundary and its `--allow-any-root` opt-out, over HTTP the same boundary plus refused methods, the Origin check, the body-size and `Content-Length` limits and the optional shared secret; how the server starts — `--version`, `--help`, and the refusal of an unknown option, a missing `-root` value or a `-root` that does not exist |
 | `examples/*.txt` | run by `selftest.ts`: every example query still parses and runs — an instruction renamed in the submodule surfaces here |
+| `scripts/package-test.mjs` | the npm package as a user gets it: exactly the expected files in the tarball, a manifest without dependencies and with the right command, MCP Registry name and repository; installed, started through `npm exec` (what `npx` runs), and the MCP smoke test against the installed copy. CI runs it on Linux, macOS and Windows |
 | CI, Node 20 | the bundle on a Node older than `engines`: exits 1 with a message naming the minimum, before anything in it can fail less legibly |
 | `skills/*/SKILL.md` | run by `selftest.ts`: every ```` ```tasks ```` block in a skill parses and runs with JavaScript off, as on the MCP server — a skill must not teach a query the engine refuses |
 

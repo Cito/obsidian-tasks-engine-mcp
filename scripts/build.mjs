@@ -75,7 +75,9 @@ const result = await build({
     // `require('process')`. An ESM bundle has no require — supply one here,
     // otherwise startup fails. The Node check goes first.
     banner: {
-        js: `${nodeCheck}\nimport { createRequire as __createRequire } from 'node:module';\nconst require = __createRequire(import.meta.url);`,
+        // The first line makes dist/server.js runnable as the package's `bin`
+        // on macOS and Linux (npm writes a .cmd wrapper on Windows).
+        js: `#!/usr/bin/env node\n${nodeCheck}\nimport { createRequire as __createRequire } from 'node:module';\nconst require = __createRequire(import.meta.url);`,
     },
     // Which files went into which bundle — the source for the notices below.
     metafile: true,

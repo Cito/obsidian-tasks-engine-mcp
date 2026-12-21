@@ -228,6 +228,33 @@ They are all invisible and otherwise cost an afternoon:
   server factory **once per request**; whatever the tools need arrives as
   `ServerConfig`.
 
+## Releasing
+
+Users get the server from npm, as `npx -y obsidian-tasks-engine-mcp`. The
+package is not the repository: `scripts/package.mjs` assembles it in
+`package/` from a finished build — the bundled server, the third-party
+notices, the licence, the README and the user skill, with a manifest that
+declares no dependencies, because the bundle already contains them all. The
+repository's own package.json stays `private`.
+
+```bash
+npm run test:package   # pack it, install it, start it, smoke-test the installed copy
+```
+
+CI runs that on every push, on Linux, macOS and Windows. Publishing happens in
+one place only, `.github/workflows/release.yml`, on a signed version tag:
+
+1. Version in `package.json` (and `package-lock.json`, via
+   `npm version --no-git-tag-version X.Y.Z`), release notes, merged to `main`.
+2. `git tag -s vX.Y.Z -m "vX.Y.Z"` on that commit, `git push origin vX.Y.Z`.
+3. The workflow checks that the tag matches `package.json`, runs the whole
+   suite and the package test again, and publishes with npm's trusted
+   publishing — no token stored anywhere — and provenance, which ties each
+   version on npm to the commit and the workflow run that built it.
+
+A version on npm can never be published twice, not even after an unpublish.
+Get it right before tagging.
+
 ## Security issues
 
 Not as an issue and not as a pull request — both are public before a fix

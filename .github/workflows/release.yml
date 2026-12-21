@@ -1,0 +1,84 @@
+# Publishes the npm package when a version tag is pushed.
+#
+#   git tag -s v0.2.0 -m "v0.2.0" && git push origin v0.2.0
+#
+# The package is published from GitHub only, never from a laptop: what users
+# install via npx is then built from a tagged commit in this repository, by
+# this file, and npm records that as provenance — anyone can check which
+# commit and which workflow run produced a given version.
+#
+# Authentication is npm's trusted publishing: npm trusts this workflow in this
+# repository (configured on npmjs.com), and the job proves who it is with a
+# short-lived OIDC token. No npm token is stored anywhere. The one exception is
+# the very first publish, before the package exists on npm and trusted
+# publishing can be configured for it: then a temporary token is put in the
+# secret NPM_TOKEN, used once, and deleted. Unset, it is ignored.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # The OIDC token that trusted publishing and provenance rest on.
+      id-token: write
+
+    steps:
+      - name: Check out, engine and all
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: The submodule is actually there
+        run: test -f vendor/obsidian-tasks/manifest.json
+
+      # A tag that does not match package.json would publish a version under
+      # the wrong name — the version on npm can never be reused.
+      - name: The tag names the version in package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "$GITHUB_REF_NAME" = "v$version" || {
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          }
+
+      # Trusted publishing needs npm 11.5.1 and Node 22.14 or later; Node 24
+      # brings such an npm. Checked rather than assumed.
+      # No `registry-url`: that would write an .npmrc expecting a token, and
+      # trusted publishing needs none.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: npm is new enough for trusted publishing
+        run: |
+          npm --version
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm --version)"
+
+      - run: npm ci
+
+      # The whole suite again, on exactly what is about to be published.
+      - run: npm test
+      - run: npm run test:package
+
+      # `--provenance` is automatic under trusted publishing; spelt out for
+      # the first publish, which runs with a token. The token is only written
+      # to npm's config when the secret exists, so that an empty one cannot
+      # get in the way of trusted publishing.
+      - name: Publish
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "Publishing with the token in NPM_TOKEN (first publish only)."
+            npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+          fi
+          npm publish ./package --access public --provenance
