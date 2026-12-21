@@ -200,13 +200,13 @@ nothing to clone or build.
 Every app below runs the same command:
 
 ```bash
-npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault
+npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault
 ```
 
 `/path/to/vault` is your vault's top folder — the one with the `.obsidian`
 folder in it — written out in full: an app does not expand `~`. Repeat
 `-root` for more vaults. To see that Node and the package
-work, run `npx -y obsidian-tasks-engine-mcp@0.2.0 --version` in a terminal first.
+work, run `npx -y obsidian-tasks-engine-mcp@0.2.1 --version` in a terminal first.
 
 > **Installed Node just now? Restart the app completely.** An app that was
 > already running does not see a newly installed Node, and then cannot start
@@ -223,7 +223,7 @@ add the entry there rather than a second block:
   "mcpServers": {
     "obsidian-tasks": {
       "command": "npx",
-      "args": ["-y", "obsidian-tasks-engine-mcp@0.2.0", "-root", "/path/to/vault"]
+      "args": ["-y", "obsidian-tasks-engine-mcp@0.2.1", "-root", "/path/to/vault"]
     }
   }
 }
@@ -239,12 +239,12 @@ configuration — Gemini CLI's `~/.gemini/settings.json`, for instance.
 ### Claude Code
 
 ```bash
-claude mcp add --scope user obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault
+claude mcp add --scope user obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault
 ```
 
 Everything after `--` is the command; `--scope user` makes it available in
 every project. (On Windows, if `npx` is not found:
-`… -- cmd /c npx -y obsidian-tasks-engine-mcp@0.2.0 -root C:/path/to/vault`.)
+`… -- cmd /c npx -y obsidian-tasks-engine-mcp@0.2.1 -root C:/path/to/vault`.)
 
 ### VS Code with GitHub Copilot
 
@@ -257,7 +257,7 @@ Server** → Command (stdio), saved under Global → Copilot Global):
     "obsidian-tasks": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "obsidian-tasks-engine-mcp@0.2.0", "-root", "/path/to/vault"],
+      "args": ["-y", "obsidian-tasks-engine-mcp@0.2.1", "-root", "/path/to/vault"],
       "tools": ["*"]
     }
   }
@@ -271,7 +271,7 @@ Chat in **Agent** mode.
 ### Codex CLI
 
 ```bash
-codex mcp add obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault
+codex mcp add obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault
 ```
 
 or in `~/.codex/config.toml`:
@@ -279,7 +279,7 @@ or in `~/.codex/config.toml`:
 ```toml
 [mcp_servers.obsidian-tasks]
 command = "npx"
-args = ["-y", "obsidian-tasks-engine-mcp@0.2.0", "-root", "/path/to/vault"]
+args = ["-y", "obsidian-tasks-engine-mcp@0.2.1", "-root", "/path/to/vault"]
 ```
 
 ### On Windows
@@ -293,7 +293,7 @@ args = ["-y", "obsidian-tasks-engine-mcp@0.2.0", "-root", "/path/to/vault"]
   `npx.cmd` instead, or use the Command Prompt. Apps are not affected.
 - If an app reports that it cannot find `npx` although a terminal can, and a
   restart did not help, write `"command": "cmd"` with
-  `"args": ["/c", "npx", "-y", "obsidian-tasks-engine-mcp@0.2.0", "-root", …]`.
+  `"args": ["/c", "npx", "-y", "obsidian-tasks-engine-mcp@0.2.1", "-root", …]`.
 
 ### Updates
 
@@ -317,7 +317,7 @@ commit and the workflow run it came from — for anyone who wants to check.
 named: `npx` asks the registry on every start, and without a network it waits
 about a minute before falling back to its cached copy — longer than some apps
 wait for a server. To work offline, install it once,
-`npm install -g obsidian-tasks-engine-mcp@0.2.0`, and use
+`npm install -g obsidian-tasks-engine-mcp@0.2.1`, and use
 `"command": "obsidian-tasks-engine-mcp"` with only the server's own arguments
 (`"-root", "/path/to/vault"`).
 
@@ -424,8 +424,8 @@ This is the default and needs no flag. The client starts the server itself,
 so there is nothing to launch or keep alive:
 
 ```bash
-npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault -root /path/to/second-vault
-npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault -scope Subfolder/
+npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault -root /path/to/second-vault
+npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault -scope Subfolder/
 ```
 
 How each app is configured to run it is under [Setup](#setup).
@@ -441,7 +441,7 @@ server's `command` and `args` in the MCP configuration and nothing else.
 only connects to it — so unlike stdio, running it is a step of its own.
 
 ```bash
-npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault --http 3000
+npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault --http 3000
 ```
 
 It stays in the foreground and reports the endpoint on stderr:
@@ -488,7 +488,7 @@ and it stops when you log out unless you ask otherwise:
 Description=Obsidian Tasks MCP server
 
 [Service]
-ExecStart=/usr/bin/npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault --http 3000
+ExecStart=/usr/bin/npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault --http 3000
 Restart=on-failure
 
 [Install]
@@ -542,7 +542,7 @@ another. On a shared machine, a devbox or a container where that matters, set
 an environment variable before starting the server:
 
 ```bash
-OBSIDIAN_TASKS_MCP_TOKEN=$(openssl rand -hex 32) npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault --http 3000
+OBSIDIAN_TASKS_MCP_TOKEN=$(openssl rand -hex 32) npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault --http 3000
 ```
 
 Every request then needs `Authorization: Bearer <token>`; anything else is
@@ -627,7 +627,7 @@ not depending on which transport carried the call is not a boundary.
 If you do want the caller to pick freely, say so where a person is:
 
 ```bash
-npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault --allow-any-root
+npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault --allow-any-root
 ```
 
 It is refused together with `--http`, and a server started with no `-root` at
@@ -650,7 +650,7 @@ would call the file `Move/Checklist.md` — and a `path includes Projects/` woul
 come up empty there.
 
 ```bash
-npx -y obsidian-tasks-engine-mcp@0.2.0 -root /path/to/vault -scope Projects
+npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault -scope Projects
 ```
 
 A scope that does not exist, and a scope containing `..`, produce an entry
