@@ -347,6 +347,88 @@ console.log('\nLinks and unreadable directories');
 }
 
 /**
+ * Paths as Windows and macOS spell them.
+ *
+ * The walk's boundary is the real path of the root, compared as text. On
+ * Linux that is exact. On Windows and macOS the file system ignores case,
+ * Windows has junctions beside symbolic links, and a vault folder named by a
+ * person has spaces and umlauts in it. Each of those could make the boundary
+ * leak — a link out that is not recognised as one — or refuse what is inside.
+ * CI runs this on all three systems.
+ */
+console.log('\nPaths as Windows and macOS spell them');
+{
+    const temporary = mkdtempSync(join(tmpdir(), 'tasks-paths-'));
+    const vaultDir = join(temporary, 'Täst Vault ü');
+    try {
+        mkdirSync(join(vaultDir, 'Ünter Ordner'), { recursive: true });
+        mkdirSync(join(vaultDir, 'Linked'));
+        mkdirSync(join(temporary, 'outside'));
+        writeFileSync(join(vaultDir, 'Ärger mit Leerzeichen.md'), '- [ ] Task in an awkward path\n');
+        writeFileSync(join(vaultDir, 'Ünter Ordner', 'Tiefer.md'), '- [ ] Task one level down\n');
+        writeFileSync(join(vaultDir, 'Linked', 'Linked.md'), '- [ ] Task behind an inner link\n');
+        writeFileSync(join(temporary, 'outside', 'Outside.md'), '- [ ] Task outside the vault\n');
+        // A junction on Windows; elsewhere the type is ignored and this is an
+        // ordinary directory link, which the walk must treat the same way.
+        symlinkSync(join(temporary, 'outside'), join(vaultDir, 'Junction'), 'junction');
+        // A link that stays inside: not "leading out", only read once.
+        symlinkSync(join(vaultDir, 'Linked'), join(vaultDir, 'Inner'), 'junction');
+        // iCloud Drive before macOS 14: a note not downloaded yet.
+        writeFileSync(join(vaultDir, 'Ünter Ordner', '.Wolke.md.icloud'), 'bplist00');
+
+        const expected = ['Task behind an inner link', 'Task in an awkward path', 'Task one level down'];
+        const sameTasks = (outcome: QueryOutcome) =>
+            JSON.stringify(descriptions(outcome).sort()) === JSON.stringify(expected);
+        const wrongRefusal = (outcome: QueryOutcome) =>
+            outcome.problems.some((problem) => problem.startsWith('Inner') && problem.includes('leads out'));
+
+        const outcome = await runQuery([vaultDir], 'not done');
+        check('spaces and umlauts in the vault path: every task inside is found once', sameTasks(outcome),
+            descriptions(outcome).join(' | '));
+        check(
+            'a junction out of the vault is not followed, and is reported',
+            outcome.problems.some((problem) => /^Junction: symbolic link leads out/.test(problem)),
+            outcome.problems.join('\n'),
+        );
+        check('a link that stays inside is not refused as leading out', !wrongRefusal(outcome),
+            outcome.problems.join('\n'));
+        check(
+            'an iCloud placeholder is reported under its note, not skipped in silence',
+            outcome.problems.includes('Ünter Ordner/Wolke.md: not downloaded from iCloud — its tasks are missing.'),
+            outcome.problems.join('\n'),
+        );
+        check(
+            'the task paths are vault-relative, umlauts and all',
+            outcome.tasks.some((task) => task.path === 'Ünter Ordner/Tiefer.md'),
+            outcome.tasks.map((task) => task.path).join(' | '),
+        );
+
+        // Only where the file system ignores case can the root be named in
+        // another spelling at all; on Linux the variant does not exist.
+        const variants = [vaultDir.toUpperCase(), vaultDir.toLowerCase()].filter((variant) => variant !== vaultDir);
+        if (variants.some((variant) => existsSync(variant))) {
+            for (const variant of variants.filter((path) => existsSync(path))) {
+                const spelled = await runQuery([variant], 'not done');
+                const label = variant === vaultDir.toUpperCase() ? 'upper case' : 'lower case';
+                check(`the root in ${label}: the same tasks`, sameTasks(spelled), descriptions(spelled).join(' | '));
+                check(
+                    `the root in ${label}: the junction out is still refused`,
+                    spelled.problems.some((problem) => /^Junction: symbolic link leads out/.test(problem)) &&
+                        spelled.tasks.every((task) => task.description !== 'Task outside the vault'),
+                    spelled.problems.join('\n'),
+                );
+                check(`the root in ${label}: the inner link is not refused`, !wrongRefusal(spelled),
+                    spelled.problems.join('\n'));
+            }
+        } else {
+            console.log('  skipped the root in another case (this file system tells case apart)');
+        }
+    } finally {
+        rmSync(temporary, { recursive: true, force: true });
+    }
+}
+
+/**
  * An error message is a disclosure path — the one built from whatever went
  * wrong rather than from the result, and therefore the one nobody reviews.
  *

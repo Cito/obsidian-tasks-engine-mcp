@@ -109,6 +109,15 @@ function walk(dir: string, state: Walk): void {
         return;
     }
     for (const entry of entries) {
+        // iCloud Drive before macOS 14 replaced a note it had not downloaded
+        // with a hidden stub, `.Note.md.icloud`. Obsidian does not see that
+        // note either, so the result is still Obsidian's — but its tasks are
+        // missing, and that is said rather than skipped with the dot files.
+        const stub = /^\.(.+\.md)\.icloud$/.exec(entry.name);
+        if (stub) {
+            report(join(dir, stub[1]), 'not downloaded from iCloud — its tasks are missing.');
+            continue;
+        }
         if (entry.name.startsWith('.')) continue; // .obsidian, .trash, .git
         const path = join(dir, entry.name);
         const isLink = entry.isSymbolicLink();
