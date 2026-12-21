@@ -9,7 +9,7 @@
  * place in the list tree — the prerequisite for `show tree`, `is not blocked`,
  * `id`/`dependsOn` and `heading includes`.
  */
-import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import type { Dirent } from 'node:fs';
 import { join } from 'node:path';
 
@@ -248,7 +248,11 @@ export function readVault(
         if (!isDirectory(start)) {
             // Do not silently return nothing: a misspelled scope would
             // otherwise look like a vault without tasks.
-            problems.push(`${vaultRelative(start, vaultRoot)}: not a directory — this scope was skipped.`);
+            // And say which it is: a vault path that does not exist (a
+            // typo, a drive not mounted) is the commonest first-run mistake.
+            const what = existsSync(start) ? 'not a directory' : 'does not exist';
+            const skipped = start === vaultRoot ? 'nothing was read from it' : 'this scope was skipped';
+            problems.push(`${vaultRelative(start, vaultRoot)}: ${what} — ${skipped}.`);
             continue;
         }
         const walked = findMarkdownFiles(start, vaultRoot, real);

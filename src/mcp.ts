@@ -24,9 +24,7 @@ import { explainOnly, runQuery, type QueryOutcome } from './engine';
 import { redactPaths } from './paths';
 import { quickReference } from './quick-reference';
 import type { AppliedSettings } from './settings';
-
-/** Replaced by esbuild with the version from `package.json`. */
-declare const __VERSION__: string;
+import { version } from './version';
 
 /**
  * Bounds on a tool call's arguments, checked before they are validated.
@@ -72,7 +70,7 @@ export function createServer(config: ServerConfig): McpServer {
     const { roots: defaultRoots, scope: defaultScope } = config;
 
     const server = new McpServer(
-        { name: 'obsidian-tasks-engine', version: __VERSION__ },
+        { name: 'obsidian-tasks-engine', version },
         {
             instructions:
                 'Runs Obsidian Tasks queries using the plugin\'s own query engine. The full query ' +

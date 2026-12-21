@@ -172,9 +172,11 @@ src/server.ts          MCP server: entry point, stdio (default) or
 src/mcp.ts             the tools themselves: query_tasks / explain_query /
                        tasks_query_syntax
 src/quick-reference.ts query language quick reference, from the vendor docs
+src/version.ts         this version and the engine's, baked in at build time
 tests/                 selftest.ts (fixture vault) + conformance.ts (Obsidian)
 skills/obsidian-tasks  skill for the users' assistants; selftest runs its queries
-scripts/build.mjs      esbuild + the 'obsidian' alias
+scripts/build.mjs      esbuild + the 'obsidian' alias + the Node version check
+scripts/notices.mjs    dist/THIRD_PARTY_NOTICES.md from the bundle's inputs
 scripts/typecheck.mjs  tsc --noEmit; vendor errors counted, never fatal
 vendor/obsidian-tasks  submodule, unmodified
 ```

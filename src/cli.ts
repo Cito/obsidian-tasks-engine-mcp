@@ -26,13 +26,16 @@ import './bootstrap';
 import { readFileSync } from 'node:fs';
 import { runQuery } from './engine';
 import { checkVault, RULES, type Finding } from './invariants';
+import { versionLine } from './version';
 
 const usage =
     'Usage: node dist/cli.js [--enable-js] [--scope SUBPATH] [--summary] <vault-directory>... <query-file>\n' +
     '       node dist/cli.js --check [--scope SUBPATH] [--summary] <vault-directory>...\n' +
     '\n' +
     '  --summary  print counts only, never task text, paths or quoted lines —\n' +
-    '             for output that leaves the machine.';
+    '             for output that leaves the machine.\n' +
+    '  --version  print the version and exit\n' +
+    '  --help     print this and exit';
 
 const raw = process.argv.slice(2);
 const args: string[] = [];
@@ -47,7 +50,13 @@ for (let index = 0; index < raw.length; index++) {
     if (arg === '--enable-js') enableJs = true;
     else if (arg === '--check') check = true;
     else if (arg === '--summary') summary = true;
-    else if (arg === '--scope' || arg === '-scope') {
+    else if (arg === '--version' || arg === '-v') {
+        console.log(versionLine);
+        process.exit(0);
+    } else if (arg === '--help' || arg === '-h') {
+        console.log(usage);
+        process.exit(0);
+    } else if (arg === '--scope' || arg === '-scope') {
         scope = raw[++index];
         if (scope === undefined) bad = '--scope needs a subpath.';
     } else if (arg.startsWith('-')) bad = `Unknown option: ${arg}`;
