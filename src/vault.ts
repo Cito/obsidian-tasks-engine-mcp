@@ -257,7 +257,12 @@ export function readVault(
             fileCount++;
             // Obsidian paths are relative to the vault root and use '/'. The
             // reports below are named with the same path, not with `file`.
-            const path = vaultRelative(file, vaultRoot);
+            // And they are in composed Unicode (NFC): a Mac or an iPhone may
+            // store "é" as "e" plus a combining accent, and Obsidian finds
+            // such a note with `path includes Café` typed the usual way
+            // (checked in Obsidian 2026-12-21). Without this the server did
+            // not — a silently different result.
+            const path = vaultRelative(file, vaultRoot).normalize('NFC');
             try {
                 const content = normalizeLineEndings(readFileSync(file, 'utf8'));
                 const cachedMetadata = parseFileMetadata(content);

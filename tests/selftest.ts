@@ -371,6 +371,8 @@ console.log('\nPaths as Windows and macOS spell them');
         // A Mac or an iPhone may store an accent decomposed: "e" plus a
         // combining acute, not "é". It looks the same and is another string.
         writeFileSync(join(vaultDir, 'Decomposed Cafe\u0301.md'), '- [ ] Task in a decomposed file name\n');
+        mkdirSync(join(vaultDir, 'Re\u0301sume\u0301s'));
+        writeFileSync(join(vaultDir, 'Re\u0301sume\u0301s', 'Plain.md'), '- [ ] Task in a decomposed folder name\n');
         writeFileSync(join(temporary, 'outside', 'Outside.md'), '- [ ] Task outside the vault\n');
         // A junction on Windows; elsewhere the type is ignored and this is an
         // ordinary directory link, which the walk must treat the same way.
@@ -383,6 +385,7 @@ console.log('\nPaths as Windows and macOS spell them');
         const expected = [
             'Task behind an inner link',
             'Task in a decomposed file name',
+            'Task in a decomposed folder name',
             'Task in an awkward path',
             'Task one level down',
         ];
@@ -418,11 +421,22 @@ console.log('\nPaths as Windows and macOS spell them');
             outcome.tasks.map((task) => task.path).join(' | '),
         );
         check(
-            'a file name with a decomposed accent is read',
-            outcome.tasks.some((task) => task.path.normalize('NFC') === 'Decomposed Café.md') &&
+            'a file name with a decomposed accent is read, its path in composed form as Obsidian has it',
+            outcome.tasks.some((task) => task.path === 'Decomposed Café.md') &&
                 outcome.problems.every((problem) => !problem.includes('Decomposed')),
             `${outcome.tasks.map((task) => task.path).join(' | ')}\n${outcome.problems.join('\n')}`,
         );
+        // What a user types is composed. Obsidian finds these notes with it
+        // (checked in Obsidian 2026-12-21), so the server must too.
+        for (const [query, found] of [
+            ['path includes Decomposed Café', 'Task in a decomposed file name'],
+            ['filename includes Decomposed Café', 'Task in a decomposed file name'],
+            ['folder includes Résumés', 'Task in a decomposed folder name'],
+        ]) {
+            const typed = await runQuery([vaultDir], query);
+            check(`\`${query}\`, typed the usual way, finds the decomposed name`,
+                descriptions(typed).join() === found, descriptions(typed).join(' | '));
+        }
 
         // -scope names a folder inside the vault. One that is itself a link
         // out of it passed the text check and was then read in full, with no
