@@ -359,18 +359,18 @@ console.log('\nLinks and unreadable directories');
 console.log('\nPaths as Windows and macOS spell them');
 {
     const temporary = mkdtempSync(join(tmpdir(), 'tasks-paths-'));
-    const vaultDir = join(temporary, 'Täst Vault ü');
+    // A file name is a note title, so anything a person types can be in it.
+    const vaultDir = join(temporary, 'Zoë’s Vault');
     try {
-        mkdirSync(join(vaultDir, 'Ünter Ordner'), { recursive: true });
+        mkdirSync(join(vaultDir, 'Naïve Folder'), { recursive: true });
         mkdirSync(join(vaultDir, 'Linked'));
         mkdirSync(join(temporary, 'outside'));
-        writeFileSync(join(vaultDir, 'Ärger mit Leerzeichen.md'), '- [ ] Task in an awkward path\n');
-        writeFileSync(join(vaultDir, 'Ünter Ordner', 'Tiefer.md'), '- [ ] Task one level down\n');
+        writeFileSync(join(vaultDir, 'Café with spaces.md'), '- [ ] Task in an awkward path\n');
+        writeFileSync(join(vaultDir, 'Naïve Folder', 'Deeper.md'), '- [ ] Task one level down\n');
         writeFileSync(join(vaultDir, 'Linked', 'Linked.md'), '- [ ] Task behind an inner link\n');
-        // A file name is a note title, and a Mac or an iPhone may store an
-        // umlaut decomposed: "A" plus a combining diaeresis, not "Ä". It
-        // looks the same and is a different string.
-        writeFileSync(join(vaultDir, 'Zerlegt A\u0308rger.md'), '- [ ] Task in a decomposed file name\n');
+        // A Mac or an iPhone may store an accent decomposed: "e" plus a
+        // combining acute, not "é". It looks the same and is another string.
+        writeFileSync(join(vaultDir, 'Decomposed Cafe\u0301.md'), '- [ ] Task in a decomposed file name\n');
         writeFileSync(join(temporary, 'outside', 'Outside.md'), '- [ ] Task outside the vault\n');
         // A junction on Windows; elsewhere the type is ignored and this is an
         // ordinary directory link, which the walk must treat the same way.
@@ -378,7 +378,7 @@ console.log('\nPaths as Windows and macOS spell them');
         // A link that stays inside: not "leading out", only read once.
         symlinkSync(join(vaultDir, 'Linked'), join(vaultDir, 'Inner'), 'junction');
         // iCloud Drive before macOS 14: a note not downloaded yet.
-        writeFileSync(join(vaultDir, 'Ünter Ordner', '.Wolke.md.icloud'), 'bplist00');
+        writeFileSync(join(vaultDir, 'Naïve Folder', '.Cloud.md.icloud'), 'bplist00');
 
         const expected = [
             'Task behind an inner link',
@@ -388,34 +388,57 @@ console.log('\nPaths as Windows and macOS spell them');
         ];
         const sameTasks = (outcome: QueryOutcome) =>
             JSON.stringify(descriptions(outcome).sort()) === JSON.stringify(expected);
-        const wrongRefusal = (outcome: QueryOutcome) =>
-            outcome.problems.some((problem) => problem.startsWith('Inner') && problem.includes('leads out'));
+        // The inner link and its target are one directory: exactly one of the
+        // two is reported as read already, named inside the vault — not
+        // refused as leading out, not ignored, not "(outside the vault)".
+        const innerReadOnce = (outcome: QueryOutcome) =>
+            outcome.problems.filter((problem) =>
+                /^(Inner|Linked): leads to (Inner|Linked), which was read already/.test(problem),
+            ).length === 1 &&
+            outcome.problems.every((problem) => !/^(Inner|Linked)/.test(problem) || !problem.includes('leads out'));
 
         const outcome = await runQuery([vaultDir], 'not done');
-        check('spaces and umlauts in the vault path: every task inside is found once', sameTasks(outcome),
+        check('accents and spaces in the vault path: every task inside is found once', sameTasks(outcome),
             descriptions(outcome).join(' | '));
         check(
             'a junction out of the vault is not followed, and is reported',
             outcome.problems.some((problem) => /^Junction: symbolic link leads out/.test(problem)),
             outcome.problems.join('\n'),
         );
-        check('a link that stays inside is not refused as leading out', !wrongRefusal(outcome),
+        check('a link that stays inside is read once and named inside the vault', innerReadOnce(outcome),
             outcome.problems.join('\n'));
         check(
             'an iCloud placeholder is reported under its note, not skipped in silence',
-            outcome.problems.includes('Ünter Ordner/Wolke.md: not downloaded from iCloud — its tasks are missing.'),
+            outcome.problems.includes('Naïve Folder/Cloud.md: not downloaded from iCloud — any tasks in it are missing.'),
             outcome.problems.join('\n'),
         );
         check(
-            'the task paths are vault-relative, umlauts and all',
-            outcome.tasks.some((task) => task.path === 'Ünter Ordner/Tiefer.md'),
+            'the task paths are vault-relative, accents and all',
+            outcome.tasks.some((task) => task.path === 'Naïve Folder/Deeper.md'),
             outcome.tasks.map((task) => task.path).join(' | '),
         );
         check(
-            'a decomposed umlaut in a file name is read, and its path is kept as the disk spells it',
-            outcome.tasks.some((task) => task.path.normalize('NFC') === 'Zerlegt Ärger.md') &&
-                outcome.problems.every((problem) => !problem.includes('Zerlegt')),
+            'a file name with a decomposed accent is read',
+            outcome.tasks.some((task) => task.path.normalize('NFC') === 'Decomposed Café.md') &&
+                outcome.problems.every((problem) => !problem.includes('Decomposed')),
             `${outcome.tasks.map((task) => task.path).join(' | ')}\n${outcome.problems.join('\n')}`,
+        );
+
+        // -scope names a folder inside the vault. One that is itself a link
+        // out of it passed the text check and was then read in full, with no
+        // report: the walk took the link's target as its boundary.
+        const scoped = await runQuery([vaultDir], 'not done', { scope: 'Junction' });
+        check(
+            'a scope that is a link out of the vault is refused, and says so',
+            scoped.tasks.length === 0 &&
+                scoped.problems.includes("scope 'Junction' leads outside the vault — skipped."),
+            `${descriptions(scoped).join(' | ')}\n${scoped.problems.join('\n')}`,
+        );
+        const scopedInside = await runQuery([vaultDir], 'not done', { scope: 'Inner' });
+        check(
+            'a scope that is a link staying inside is read',
+            descriptions(scopedInside).join() === 'Task behind an inner link',
+            `${descriptions(scopedInside).join(' | ')}\n${scopedInside.problems.join('\n')}`,
         );
 
         // Only where the file system ignores case can the root be named in
@@ -432,7 +455,7 @@ console.log('\nPaths as Windows and macOS spell them');
                         spelled.tasks.every((task) => task.description !== 'Task outside the vault'),
                     spelled.problems.join('\n'),
                 );
-                check(`the root in ${label}: the inner link is not refused`, !wrongRefusal(spelled),
+                check(`the root in ${label}: the inner link is read once, named inside`, innerReadOnce(spelled),
                     spelled.problems.join('\n'));
             }
         } else {

@@ -23,6 +23,9 @@ jobs:
   test:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    # The suite takes about a minute; a hung smoke test must not hold a
+    # runner for the default six hours.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -66,6 +69,10 @@ jobs:
   platforms:
     if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
+    # Longer than on Linux: Windows is slower, and macOS may first wait for a
+    # runner. Not a required check on main: GitHub has twice had no macOS
+    # runner to give, and a capacity shortage must not block a merge.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -103,6 +110,12 @@ jobs:
       - name: The submodule is actually there
         run: test -f vendor/obsidian-tasks/manifest.json
 
+      # Without this the step above would pass and the suite would quietly
+      # test an LF checkout after all.
+      - name: The checkout really has CRLF (Windows)
+        if: runner.os == 'Windows'
+        run: git ls-files --eol tests/fixture-vault | grep -q 'w/crlf'
+
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -126,6 +139,7 @@ jobs:
   # of the required checks on main.
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
