@@ -250,8 +250,19 @@ console.log('\nScope');
     const missing = await runQuery([vault], 'not done', { enableJs: true, scope: 'DoesNotExist' });
     check(
         'a scope that does not exist is reported',
-        missing.problems.length === 1 && missing.total === 0,
+        missing.problems.length === 1 &&
+            missing.total === 0 &&
+            missing.problems[0] === 'DoesNotExist: does not exist — this scope was skipped.',
         missing.problems.join('\n'),
+    );
+
+    // The commonest first-run mistake: the path to the vault is wrong.
+    const noVault = await runQuery([join(vault, 'NoSuchVault')], 'not done', { enableJs: true });
+    check(
+        'a vault that does not exist is reported as such',
+        noVault.problems.length === 1 &&
+            noVault.problems[0] === '(the vault root): does not exist — nothing was read from it.',
+        noVault.problems.join('\n'),
     );
 
     const outside = await runQuery([vault], 'not done', { enableJs: true, scope: '../fixture-vault-filter' });
@@ -875,6 +886,30 @@ console.log('\nDiscretion (--summary)');
         checked,
     );
     check('with --summary the check still counts', /\d+ files, \d+ tasks/.test(checked), checked);
+}
+
+/**
+ * The bundles carry the engine and every runtime dependency; their licences
+ * ask for the notices to travel with them. The build writes the file and
+ * fails if a licence is missing — this checks that it is really there.
+ */
+console.log('\nThird-party notices');
+{
+    const dist = dirname(fileURLToPath(import.meta.url));
+    const notices = join(dist, 'THIRD_PARTY_NOTICES.md');
+    const text = existsSync(notices) ? readFileSync(notices, 'utf8') : '';
+    check('dist/THIRD_PARTY_NOTICES.md is written by the build', text.length > 0);
+    check(
+        "it carries the engine's copyright",
+        text.includes('Copyright (c) 2021 Clare Macrae, Ilyas Landikov and Martin Schenck'),
+    );
+    for (const name of ['@modelcontextprotocol/server', 'zod', 'moment', 'chrono-node', 'i18next']) {
+        check(`it names ${name}`, new RegExp(`^## ${name} \\d`, 'm').test(text));
+    }
+
+    const cli = join(dist, 'cli.js');
+    const shown = execFileSync(process.execPath, [cli, '--version'], { encoding: 'utf8' });
+    check('the CLI answers --version', /^obsidian-tasks-engine-mcp \S+ \(Obsidian Tasks \S+\)$/.test(shown.trim()), shown);
 }
 
 /**

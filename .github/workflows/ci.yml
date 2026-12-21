@@ -60,6 +60,26 @@ jobs:
       - name: The invariants, over docs/
         run: node dist/cli.js --check --summary docs
 
+      # npx only warns when Node is older than `engines`. The bundle then has
+      # to say so itself, before anything in it can fail on the old Node with
+      # a message that names neither. The bundle built above, run on Node 20:
+      # the exit code and the message are the whole promise.
+      - name: Node older than the minimum gets told so
+        if: matrix.node == '22'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      - if: matrix.node == '22'
+        run: |
+          node --version
+          set +e
+          node dist/server.js --version 2> stderr.txt
+          code=$?
+          set -e
+          cat stderr.txt
+          test "$code" = 1
+          grep -q 'needs Node.js 22.12 or newer' stderr.txt
+
   # The same suite on macOS and Windows. Those are where a vault usually
   # lives, and where the path boundary meets a file system that ignores case,
   # junctions, drive letters and CRLF checkouts. A job of its own so the names

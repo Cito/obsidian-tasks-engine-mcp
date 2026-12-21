@@ -224,6 +224,9 @@ git submodule update --init --depth 1
 > `dist/server.js` will not be there and the server will silently fail to
 > start.
 
+To see that it starts, `node dist/server.js --version` names this version and
+the engine's (put that line in a bug report); `--help` lists the options.
+
 This is all that setup is, for both ways of running the server below: the
 build produces `dist/server.js`, and how it is then reached — started by the
 client over stdio, or running as a service on a port — is a matter of
@@ -662,11 +665,13 @@ what you are about to pull and on what terms.
 [obsidian-tasks](https://github.com/obsidian-tasks-group/obsidian-tasks) is
 MIT as well (© 2021 Clare Macrae, Ilyas Landikov and Martin
 Schenck), which is compatible in both directions. That matters at exactly one
-point: `npm run build` bundles vendor code into `dist/`, so a **build
-artefact** is a derived work and has to carry both copyright notices. As long
-as `dist/` stays out of the repo and the package stays `private`, nothing is
-being distributed and the question does not arise — but anyone publishing a
-build has to ship both notices.
+point: `npm run build` bundles the engine, and every runtime dependency (the
+MCP SDK, zod, moment and a dozen more), into `dist/`, so a **build artefact**
+has to carry their notices. The build writes them, licence texts in full, to
+`dist/THIRD_PARTY_NOTICES.md` — from the list of files that actually went into
+the bundle — and fails if a bundled package ships no licence text or one that
+is not on the accepted list in `scripts/notices.mjs`. Whoever passes a build on
+passes that file with it.
 
 The name says what this server works with, not who stands behind it. This is
 a third-party project: not affiliated with Obsidian or with the Obsidian Tasks

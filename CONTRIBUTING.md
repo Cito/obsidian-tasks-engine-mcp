@@ -219,6 +219,11 @@ They are all invisible and otherwise cost an afternoon:
 - In `scripts/build.mjs` the output names have to be spelled out, otherwise
   `dist/server.js` suddenly becomes `dist/src/server.js`. That is why the HTTP
   transport is a flag on the one entry point and not a second one.
+- A new runtime dependency ends up in the bundle, and the build writes its
+  licence into `dist/THIRD_PARTY_NOTICES.md`. It fails if the package ships no
+  licence file, or a licence not on the accepted list in `scripts/notices.mjs`
+  (permissive ones only). Extending that list is a decision about what the
+  project may ship, not a fix for a red build.
 - Nothing in `src/mcp.ts` may live in module state. Over HTTP the SDK calls the
   server factory **once per request**; whatever the tools need arrives as
   `ServerConfig`.

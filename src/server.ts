@@ -32,9 +32,12 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { localhostHostValidation, localhostOriginValidation, toNodeHandler } from '@modelcontextprotocol/node';
 
 import { timingSafeEqual } from 'node:crypto';
+import { existsSync, statSync } from 'node:fs';
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { join } from 'node:path';
 
 import { createServer, type ServerConfig } from './mcp';
+import { versionLine } from './version';
 
 /** The path the HTTP transport is served on. */
 const endpoint = '/mcp';
@@ -78,7 +81,43 @@ const headersTimeout = 10_000;
  */
 const sharedSecret = process.env.OBSIDIAN_TASKS_MCP_TOKEN;
 
-const { roots, scope, httpPort, allowAnyRoot } = parseArgs(process.argv.slice(2));
+const usage = `Usage: obsidian-tasks-engine-mcp -root VAULT [-root VAULT …] [options]
+       (from a clone: node dist/server.js -root VAULT …)
+
+An MCP server: an assistant app (Claude Desktop, Claude Code, VS Code, Cursor …)
+starts it and talks to it over stdin and stdout. Add it to the app's MCP
+configuration; run by hand in a terminal it only waits for a client.
+
+  -root DIR         the vault: the top folder, the one containing .obsidian.
+                    Repeat for more vaults. Nothing outside them is read.
+  -scope SUBPATH    read only this folder of the vault
+  --http [PORT]     serve Streamable HTTP on 127.0.0.1 instead of stdio
+                    (port ${defaultPort} if none is given); needs -root
+  --allow-any-root  let a call name any directory in \`rootDirs\` (not with --http)
+  --version         print the version and exit
+  --help            print this and exit
+`;
+
+const { roots, scope, httpPort, allowAnyRoot, help, showVersion, error } = parseArgs(process.argv.slice(2));
+
+if (help) {
+    process.stdout.write(usage);
+    process.exit(0);
+}
+if (showVersion) {
+    process.stdout.write(`${versionLine}\n`);
+    process.exit(0);
+}
+if (error) {
+    process.stderr.write(`${error} See --help.\n`);
+    process.exit(2);
+}
+
+const rootProblem = checkRoots(roots);
+if (rootProblem) {
+    process.stderr.write(`${rootProblem}\n`);
+    process.exit(2);
+}
 
 if (allowAnyRoot && httpPort !== undefined) {
     process.stderr.write(
@@ -110,6 +149,14 @@ if (httpPort === undefined) {
     // Dual-era: `legacy: 'serve'` is the SDK default, but spelling it out says
     // that serving 2025-era clients is intended and not an oversight.
     serveStdio(() => createServer(config), { legacy: 'serve' });
+    if (process.stdin.isTTY) {
+        // Started by hand to try it out: without this it sits there silently.
+        process.stderr.write(
+            `${versionLine} is waiting for an MCP client on stdin and stdout. It is meant to be ` +
+                "started by an assistant app — add it to the app's MCP configuration (see --help). " +
+                'Press Ctrl-C to quit.\n',
+        );
+    }
 } else {
     if (roots.length === 0) {
         process.stderr.write(
@@ -223,36 +270,87 @@ function withinSizeLimit(request: IncomingMessage, response: ServerResponse): bo
 
 /**
  * Accepts `-root DIR` and `--root DIR`, likewise bare directories, plus
- * `-scope SUBPATH`, `--http [PORT]` and `--allow-any-root`.
+ * `-scope SUBPATH`, `--http [PORT]` and `--allow-any-root`, each with one or
+ * two dashes.
  *
  * `--http` takes its port only when the next argument looks like one —
  * otherwise `--http -root /vault` would swallow the flag that follows.
+ *
+ * Anything else that starts with a dash is refused, not skipped: a mistyped
+ * `-scope` that was ignored would read the whole vault, and a mistyped
+ * `-root` would leave the server unpinned.
  */
 function parseArgs(args: string[]): {
     roots: string[];
     scope: string | undefined;
     httpPort: number | undefined;
     allowAnyRoot: boolean;
+    help: boolean;
+    showVersion: boolean;
+    error: string | undefined;
 } {
     const roots: string[] = [];
     let scope: string | undefined;
     let httpPort: number | undefined;
     let allowAnyRoot = false;
-    for (let i = 0; i < args.length; i++) {
-        if (args[i] === '-root' || args[i] === '--root') {
+    let help = false;
+    let showVersion = false;
+    let error: string | undefined;
+    for (let i = 0; i < args.length && !error; i++) {
+        const option = args[i].replace(/^--?/, '-');
+        if (option === '-root') {
             const value = args[++i];
             if (value) roots.push(value);
-        } else if (args[i] === '-scope' || args[i] === '--scope') {
+            else error = `${args[i - 1]} needs a directory.`;
+        } else if (option === '-scope') {
             const value = args[++i];
             if (value) scope = value;
-        } else if (args[i] === '-http' || args[i] === '--http') {
+            else error = `${args[i - 1]} needs a subpath of the vault.`;
+        } else if (option === '-http') {
             httpPort = defaultPort;
             if (/^\d+$/.test(args[i + 1] ?? '')) httpPort = Number(args[++i]);
-        } else if (args[i] === '-allow-any-root' || args[i] === '--allow-any-root') {
+        } else if (option === '-allow-any-root') {
             allowAnyRoot = true;
-        } else if (!args[i].startsWith('-')) {
+        } else if (option === '-help' || option === '-h') {
+            help = true;
+        } else if (option === '-version' || option === '-v') {
+            showVersion = true;
+        } else if (args[i].startsWith('-')) {
+            error = `Unknown option: ${args[i]}.`;
+        } else {
             roots.push(args[i]);
         }
     }
-    return { roots, scope, httpPort, allowAnyRoot };
+    return { roots, scope, httpPort, allowAnyRoot, help, showVersion, error };
+}
+
+/**
+ * Checked once at start, so that a wrong path in the MCP configuration says
+ * so where the person who wrote it will look — the app's log of this server
+ * — instead of as an empty result on every call.
+ *
+ * The message names the path as given: it comes from the command line, which
+ * the reader wrote, not from a call.
+ */
+function checkRoots(roots: string[]): string | undefined {
+    for (const root of roots) {
+        let isDirectory: boolean;
+        try {
+            isDirectory = statSync(root).isDirectory();
+        } catch {
+            return `-root ${root}: does not exist.`;
+        }
+        if (!isDirectory) return `-root ${root}: is not a directory.`;
+        if (!existsSync(join(root, '.obsidian'))) {
+            // Not fatal: a folder of Markdown is a valid vault. But a folder
+            // *inside* a vault is the likelier mistake, and then the vault's
+            // Tasks settings are not found and results quietly differ.
+            process.stderr.write(
+                `-root ${root}: no .obsidian folder here. If this is a folder inside a vault, point -root ` +
+                    "at the vault's top folder instead — otherwise the vault's Tasks settings (global filter, " +
+                    'statuses) are not read. To read only part of a vault, add -scope.\n',
+            );
+        }
+    }
+    return undefined;
 }

@@ -23,7 +23,7 @@
  */
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -334,6 +334,50 @@ async function checkSharedSecret() {
     }
 }
 
+/**
+ * What someone setting the server up meets first: the answers to `--version`
+ * and `--help`, and the refusals of a command line that cannot work. Each
+ * refusal has to come before any client is served, on stderr, with a nonzero
+ * exit — that is what an assistant app shows in its log of the server.
+ */
+function checkStart() {
+    const run = (...args) => spawnSync(process.execPath, [server, ...args], { encoding: 'utf8', input: '' });
+    const { version } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+    const engine = JSON.parse(readFileSync(resolve(root, 'vendor/obsidian-tasks/package.json'), 'utf8')).version;
+
+    const shown = run('--version');
+    check(
+        '--version names this version and the engine\'s',
+        shown.status === 0 && shown.stdout.trim() === `obsidian-tasks-engine-mcp ${version} (Obsidian Tasks ${engine})`,
+        shown.stdout + shown.stderr,
+    );
+    const help = run('--help');
+    check('--help explains -root', help.status === 0 && help.stdout.includes('-root DIR'), help.stderr);
+
+    // A mistyped option that was skipped would leave the scope or the root
+    // boundary off without a word.
+    const typo = run('-root', vault, '-scop', 'Subfolder');
+    check('an unknown option refuses to start', typo.status === 2 && typo.stderr.includes('Unknown option: -scop'), typo.stderr);
+    const bare = run('-root');
+    check('-root without a directory refuses to start', bare.status === 2 && bare.stderr.includes('needs a directory'), bare.stderr);
+
+    const nowhere = run('-root', resolve(root, 'no-such-vault'));
+    check('a -root that does not exist refuses to start', nowhere.status === 2 && nowhere.stderr.includes('does not exist'), nowhere.stderr);
+    const file = run('-root', resolve(root, 'README.md'));
+    check('a -root that is a file refuses to start', file.status === 2 && file.stderr.includes('not a directory'), file.stderr);
+
+    // A folder inside a vault is a vault of its own to the server, minus the
+    // vault's settings. Allowed, but said.
+    const inside = run('-root', resolve(vault, 'Subfolder'));
+    check(
+        'a -root without .obsidian starts, with a warning',
+        inside.status === 0 && inside.stderr.includes('no .obsidian folder'),
+        `exit ${inside.status}: ${inside.stderr}`,
+    );
+    const real = run('-root', vault);
+    check('the vault\'s top folder starts without a word', real.status === 0 && real.stderr === '', real.stderr);
+}
+
 // One HTTP server serves every era; stdio spawns a fresh child per client.
 const http = useHttp ? await startHttpServer() : null;
 if (http) console.log(`MCP over Streamable HTTP: ${http.url}`);
@@ -353,6 +397,8 @@ if (http) {
 } else {
     console.log('\n--- stdio, the root boundary');
     await checkStdioRootPinning();
+    console.log('\n--- stdio, the start');
+    checkStart();
 }
 
 http?.child.kill();
