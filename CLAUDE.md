@@ -13,6 +13,15 @@ The heart of the matter: **no silent dropping of filters.** Every response
 carries `query.error` and `explainQuery()` along with it — that is exactly
 where the existing servers failed.
 
+**The result is what Obsidian renders for the same block.** The server is a
+replacement for a `tasks` query block, made readable for a language model:
+the tasks Obsidian would show, in the plugin's own Markdown — nothing
+filtered out afterwards, nothing trimmed or reordered. The explanation, the
+settings and the `<vault-content>` fence go *around* that result, never into
+it. Where faithful rendering shows more than a caller might expect (the
+whole subtree under `show tree`), the behaviour is documented, not changed.
+The Obsidian comparison in `npm test` is what holds this.
+
 The second goal, of the same rank: **a vault is private data, and this server
 is what points a language model at it.** Correctness and security are the two
 things this project is for; a feature that trades away either is not a feature
