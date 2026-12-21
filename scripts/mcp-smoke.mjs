@@ -166,6 +166,22 @@ async function checkTools(client, era) {
         text(matching).slice(0, 300),
     );
 
+    // `limit 0` is how the skill tells an assistant to count without
+    // receiving task text: the count is there, the text is not, and the
+    // answer must not claim that nothing matched.
+    const counted = await client.callTool({
+        name: 'query_tasks',
+        arguments: { filters: 'not done\nlimit 0' },
+    });
+    show('query_tasks — counting with limit 0', counted);
+    check('limit 0 returns no vault content', !text(counted).includes('<vault-content>'), text(counted).slice(0, 300));
+    check(
+        'limit 0 still says how many matched',
+        /before `limit`/.test(text(counted)) && /were cut off by `limit`/.test(text(counted)),
+        text(counted).slice(0, 300),
+    );
+    check('and does not claim that nothing matched', !text(counted).includes('No task matches'));
+
     // The error case: nothing is silently dropped.
     const broken = await client.callTool({
         name: 'query_tasks',

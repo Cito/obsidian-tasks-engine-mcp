@@ -106,6 +106,10 @@ export function createServer(config: ServerConfig): McpServer {
                 'quotation marks and therefore finds nothing. Quotes belong only around the ' +
                 'operands of a boolean expression, such as ' +
                 '`(not done) AND (due before tomorrow)`, and inside `regex matches /…/`.\n\n' +
+                'With `show tree`, each task is followed by the list items nested under it — ' +
+                'subtasks, and plain bullets that are often the user\'s notes on the task. ' +
+                'Those are shown whether or not they match the query, and are not counted or ' +
+                'limited by it.\n\n' +
                 'The response always explains the query; lines that were not understood are ' +
                 'reported as errors instead of being silently dropped. Use `explain_query` to ' +
                 'check a query before running it — it does not read a vault, and ' +
@@ -278,7 +282,13 @@ function report(outcome: QueryOutcome, includeDetails: boolean, source: string):
     const cut = outcome.matchedBeforeLimit - outcome.matched;
     const limitNote = cut > 0 ? ` (${outcome.matchedBeforeLimit} before \`limit\`, ${cut} cut off)` : '';
     parts.push(`## Matches: ${outcome.matched} of ${outcome.total} tasks${limitNote}`);
-    parts.push(outcome.markdown ? fromVault(outcome.markdown) : '_No task matches the query._');
+    // `limit 0` is how a caller counts without receiving task text; then
+    // nothing is shown although tasks matched, and the line must not say
+    // otherwise.
+    const nothingShown = cut > 0
+        ? `_All ${outcome.matchedBeforeLimit} matching tasks were cut off by \`limit\`._`
+        : '_No task matches the query._';
+    parts.push(outcome.markdown ? fromVault(outcome.markdown) : nothingShown);
 
     if (outcome.matchedBeforeLimit === 0) {
         for (const hint of quotedSearchTextHints(source)) parts.push(hint);

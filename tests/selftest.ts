@@ -11,7 +11,7 @@
 import '../src/bootstrap';
 
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,6 +107,21 @@ console.log('\nList tree');
 
     const flat = await ask('path includes Tree\nnot done');
     check('without show tree the list stays flat', !/\n {4}- /.test(flat.markdown), flat.markdown);
+    check(
+        'and a list item without a checkbox comes out only with show tree',
+        !flat.markdown.includes('An ordinary list item'),
+        flat.markdown,
+    );
+
+    // The other half of the boundary in ARCHITECTURE.md: the tree brings what
+    // is nested *under* a matching task, never what is around or above it. A
+    // matching child of a parent that does not match comes out on its own.
+    const child = await ask('path includes Tree\ndescription includes milk\nshow tree');
+    check(
+        'a matching child comes out without its parent or its siblings',
+        child.markdown.trim() === '- [ ] Buy milk for the victory speech',
+        child.markdown,
+    );
 }
 
 console.log('\nColumn views and group counts');
@@ -617,6 +632,53 @@ console.log('\nExample queries');
         const outcome = await runQuery([vault], source, { enableJs: true });
         check(`examples/${name}: every line understood`, outcome.error === null, outcome.error ?? '');
         check(`examples/${name}: runs without a search error`, outcome.searchError === null, outcome.searchError ?? '');
+    }
+}
+
+/**
+ * The skills teach a calling agent how to query, mostly by example. An
+ * example the engine does not understand would be worse than none: the agent
+ * copies it, the query is refused, and the skill has taught a mistake. So
+ * every ```tasks block in a skill runs here, with JavaScript off as on the
+ * MCP server.
+ */
+console.log('\nQueries in the skills');
+{
+    const skillsDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'skills');
+    const skills = readdirSync(skillsDir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort();
+    check('there are skills at all', skills.length > 0, skillsDir);
+
+    for (const skill of skills) {
+        const file = join(skillsDir, skill, 'SKILL.md');
+        check(`skills/${skill}: has a SKILL.md`, existsSync(file));
+        if (!existsSync(file)) continue;
+
+        // A checkout with CRLF line endings must not make every block vanish.
+        const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+        const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? '';
+        const name = /^name:\s*(\S+)\s*$/m.exec(frontmatter)?.[1];
+        check(`skills/${skill}: the name in the frontmatter is the directory's`, name === skill, `name: ${name}`);
+
+        const blocks = [...text.matchAll(/^```tasks\n([\s\S]*?)^```$/gm)].map((match) => match[1]);
+        check(`skills/${skill}: has example queries`, blocks.length > 0);
+        // A fence spelled slightly differently (indented, `Tasks`, trailing
+        // space) would not be extracted and so never checked — silently.
+        const fences = text.split('\n').filter((line) => /^\s*```+\s*tasks\s*$/i.test(line)).length;
+        check(
+            `skills/${skill}: every tasks block is spelled so that it is checked`,
+            fences === blocks.length,
+            `${fences} fences, ${blocks.length} checked`,
+        );
+
+        for (const [index, source] of blocks.entries()) {
+            const label = `skills/${skill}, query ${index + 1}`;
+            const outcome = await runQuery([vault], source, { enableJs: false });
+            check(`${label}: every line understood`, outcome.error === null, `${source}\n${outcome.error ?? ''}`);
+            check(`${label}: runs without a search error`, outcome.searchError === null, outcome.searchError ?? '');
+        }
     }
 }
 

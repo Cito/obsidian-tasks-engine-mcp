@@ -199,6 +199,7 @@ any bump.
 | [docs/TODO.md](docs/TODO.md) | what is open — and, in ARCHITECTURE.md, what is ruled out |
 | [CLAUDE.md](CLAUDE.md) | guard rails for work with Claude Code |
 | `.claude/skills/obsidian-tasks-engine/` | detailed map of the engine: which vendor class does what |
+| `skills/obsidian-tasks/` | the skill for users' assistants: when to query, everyday questions as queries, how to read the response; its queries are run by the self-check |
 
 ## The traps
 

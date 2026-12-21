@@ -13,6 +13,15 @@ The heart of the matter: **no silent dropping of filters.** Every response
 carries `query.error` and `explainQuery()` along with it — that is exactly
 where the existing servers failed.
 
+**The result is what Obsidian renders for the same block.** The server is a
+replacement for a `tasks` query block, made readable for a language model:
+the tasks Obsidian would show, in the plugin's own Markdown — nothing
+filtered out afterwards, nothing trimmed or reordered. The explanation, the
+settings and the `<vault-content>` fence go *around* that result, never into
+it. Where faithful rendering shows more than a caller might expect (the
+whole subtree under `show tree`), the behaviour is documented, not changed.
+The Obsidian comparison in `npm test` is what holds this.
+
 The second goal, of the same rank: **a vault is private data, and this server
 is what points a language model at it.** Correctness and security are the two
 things this project is for; a feature that trades away either is not a feature
@@ -62,12 +71,18 @@ line in the same commit as the pin, not afterwards.
   HTTP is in play. Any new path that reaches the file system goes through the
   same check. Think of `~/Documents/tax-2024.md`: also Markdown, also full of
   `- [ ]` lines.
-- **Nothing from inside the vault comes out but tasks.** The answer is built
-  from `Task` objects, never from file contents, and `includeDetails` emits the
-  field-by-field projection `TaskDetails` in `src/engine.ts` — *not* the task
-  object, which carries its file's whole `CachedMetadata`, frontmatter
-  included. Widening `TaskDetails` or serialising an engine object wholesale is
-  a disclosure decision, not a convenience.
+- **Nothing from inside the vault comes out but tasks** — and, with
+  `show tree` (in the query or the vault's global query), the list items
+  nested under a matching task, whether or not they match. Those are wanted:
+  a plain bullet under a task is usually the user's note on it, context the
+  task needs. They come from the engine's list tree, never from file
+  contents, and nothing that is not nested under a matching task does.
+  The answer is built from `Task` objects, never from file contents, and
+  `includeDetails` emits the field-by-field projection `TaskDetails` in
+  `src/engine.ts` — *not* the task object, which carries its file's whole
+  `CachedMetadata`, frontmatter included. Widening `TaskDetails` or
+  serialising an engine object wholesale is a disclosure decision, not a
+  convenience.
 - **Nothing from a request may reach the host.** `filter by function`
   evaluates arbitrary JavaScript in this process; it stays off over MCP
   (`src/server.ts` never sets `enableJs`) and that is deliberate, not an
@@ -158,6 +173,7 @@ src/mcp.ts             the tools themselves: query_tasks / explain_query /
                        tasks_query_syntax
 src/quick-reference.ts query language quick reference, from the vendor docs
 tests/                 selftest.ts (fixture vault) + conformance.ts (Obsidian)
+skills/obsidian-tasks  skill for the users' assistants; selftest runs its queries
 scripts/build.mjs      esbuild + the 'obsidian' alias
 scripts/typecheck.mjs  tsc --noEmit; vendor errors counted, never fatal
 vendor/obsidian-tasks  submodule, unmodified
