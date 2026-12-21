@@ -51,7 +51,8 @@ export function writeNotices(root, metafile, shipped, target) {
             const match = input.match(/^(.*node_modules\/((?:@[^/]+\/)?[^/]+))\//);
             if (match) packages.set(match[2], match[1]);
             else if (input.startsWith(`${vendor.dir}/`)) usesVendor = true;
-            else if (!input.startsWith('src/')) throw new Error(`notices: cannot tell where ${input} comes from`);
+            // Our own: the source, and the user skill served over MCP.
+            else if (!input.startsWith('src/') && !input.startsWith('skills/')) throw new Error(`notices: cannot tell where ${input} comes from`);
         }
     }
 

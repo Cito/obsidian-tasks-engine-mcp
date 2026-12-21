@@ -173,6 +173,8 @@ src/server.ts          MCP server: entry point, stdio (default) or
 src/mcp.ts             the tools themselves: query_tasks / explain_query /
                        tasks_query_syntax
 src/quick-reference.ts query language quick reference, from the vendor docs
+src/skills.ts          the user skill, served over MCP (bundled, never read
+                       from disk at run time)
 src/version.ts         this version and the engine's, baked in at build time
 tests/                 selftest.ts (fixture vault) + conformance.ts (Obsidian)
 skills/obsidian-tasks  skill for the users' assistants; selftest runs its queries
