@@ -160,7 +160,7 @@ no matter how the call arrives.
 If you do want the caller to choose freely, say so on the command line:
 
 ```bash
-npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault --allow-any-root
+npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault --allow-any-root
 ```
 
 This is refused together with `--http`. A server started without any `-root` has
@@ -181,7 +181,7 @@ root. With `-root /path/to/vault/Projects`, the server would find the
 `path includes Projects/` would find nothing.
 
 ```bash
-npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault -scope Projects
+npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault -scope Projects
 ```
 
 If a scope does not exist or contains `..`, you get an entry under "Problems
@@ -220,8 +220,8 @@ This is the default and needs no flag. The client starts the server itself,
 so there is nothing to launch or keep alive:
 
 ```bash
-npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault -root /path/to/second-vault
-npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault -scope Subfolder/
+npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault -root /path/to/second-vault
+npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault -scope Subfolder/
 ```
 
 How each app is configured to run it is in [SETUP.md](SETUP.md).
@@ -233,7 +233,7 @@ How each app is configured to run it is in [SETUP.md](SETUP.md).
 connects to it.
 
 ```bash
-npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault --http 3000
+npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault --http 3000
 ```
 
 It stays in the foreground and reports the endpoint on stderr:
@@ -280,7 +280,7 @@ log out unless you ask otherwise:
 Description=Obsidian Tasks MCP server
 
 [Service]
-ExecStart=/usr/bin/npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault --http 3000
+ExecStart=/usr/bin/npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault --http 3000
 Restart=on-failure
 
 [Install]
@@ -331,7 +331,7 @@ a devbox or in a container, set an environment variable before you start the
 server:
 
 ```bash
-OBSIDIAN_TASKS_MCP_TOKEN=$(openssl rand -hex 32) npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault --http 3000
+OBSIDIAN_TASKS_MCP_TOKEN=$(openssl rand -hex 32) npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault --http 3000
 ```
 
 Every request then needs `Authorization: Bearer <token>`, and anything else is

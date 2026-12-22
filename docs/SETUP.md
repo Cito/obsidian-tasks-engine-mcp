@@ -23,13 +23,13 @@ so there is nothing to clone or build.
 Every app below runs the same command:
 
 ```bash
-npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault
+npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault
 ```
 
 `/path/to/vault` is the top folder of your vault, the one that contains
 `.obsidian`. Write the path out in full, because apps do not expand `~`. For
 more vaults, repeat `-root`. To check that Node and the package work, run
-`npx -y obsidian-tasks-engine-mcp@0.2.1 --version` in a terminal first.
+`npx -y obsidian-tasks-engine-mcp@0.3.0 --version` in a terminal first.
 
 > **Installed Node just now? Restart the app completely.** An app that was
 > already running does not see the new Node and cannot start `npx`.
@@ -45,7 +45,7 @@ the `obsidian-tasks` entry into its `mcpServers`. If the file already has an
   "mcpServers": {
     "obsidian-tasks": {
       "command": "npx",
-      "args": ["-y", "obsidian-tasks-engine-mcp@0.2.1", "-root", "/path/to/vault"]
+      "args": ["-y", "obsidian-tasks-engine-mcp@0.3.0", "-root", "/path/to/vault"]
     }
   }
 }
@@ -61,12 +61,12 @@ for example in Gemini CLI's `~/.gemini/settings.json`.
 ## Claude Code
 
 ```bash
-claude mcp add --scope user obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault
+claude mcp add --scope user obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault
 ```
 
 Everything after `--` is the command; `--scope user` makes it available in
 every project. (On Windows, if `npx` is not found:
-`… -- cmd /c npx -y obsidian-tasks-engine-mcp@0.2.1 -root C:/path/to/vault`.)
+`… -- cmd /c npx -y obsidian-tasks-engine-mcp@0.3.0 -root C:/path/to/vault`.)
 
 ## VS Code with GitHub Copilot
 
@@ -79,7 +79,7 @@ Server** → Command (stdio), saved under Global → Copilot Global):
     "obsidian-tasks": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "obsidian-tasks-engine-mcp@0.2.1", "-root", "/path/to/vault"],
+      "args": ["-y", "obsidian-tasks-engine-mcp@0.3.0", "-root", "/path/to/vault"],
       "tools": ["*"]
     }
   }
@@ -93,7 +93,7 @@ wrong. Ask your questions in Copilot Chat in **Agent** mode.
 ## Codex CLI
 
 ```bash
-codex mcp add obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault
+codex mcp add obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault
 ```
 
 or in `~/.codex/config.toml`:
@@ -101,7 +101,7 @@ or in `~/.codex/config.toml`:
 ```toml
 [mcp_servers.obsidian-tasks]
 command = "npx"
-args = ["-y", "obsidian-tasks-engine-mcp@0.2.1", "-root", "/path/to/vault"]
+args = ["-y", "obsidian-tasks-engine-mcp@0.3.0", "-root", "/path/to/vault"]
 ```
 
 ## On Windows
@@ -114,7 +114,7 @@ args = ["-y", "obsidian-tasks-engine-mcp@0.2.1", "-root", "/path/to/vault"]
   `npx.cmd` instead, or use the Command Prompt. Apps are not affected.
 - If an app reports that it cannot find `npx` although a terminal can, and a
   restart did not help, write `"command": "cmd"` with
-  `"args": ["/c", "npx", "-y", "obsidian-tasks-engine-mcp@0.2.1", "-root", …]`.
+  `"args": ["/c", "npx", "-y", "obsidian-tasks-engine-mcp@0.3.0", "-root", …]`.
 
 ## If you use Node through fnm, nvm or volta
 
@@ -163,7 +163,7 @@ commit and the workflow run the version came from.
 because it asks the registry each time. Without a network it waits about a
 minute before it falls back to its cached copy, and some apps give up sooner.
 To work offline, install the server once with
-`npm install -g obsidian-tasks-engine-mcp@0.2.1`, and use
+`npm install -g obsidian-tasks-engine-mcp@0.3.0`, and use
 `"command": "obsidian-tasks-engine-mcp"` with only the server's own arguments
 (`"-root", "/path/to/vault"`).
 

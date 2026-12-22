@@ -46,13 +46,13 @@ full path of your vault, the folder that contains `.obsidian`.
 *Claude Code:*
 
 ```bash
-claude mcp add --scope user obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault
+claude mcp add --scope user obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault
 ```
 
 *Codex CLI:*
 
 ```bash
-codex mcp add obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.2.1 -root /path/to/vault
+codex mcp add obsidian-tasks -- npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault
 ```
 
 *Claude Desktop* (Settings → Developer → Edit Config), and most other apps with
@@ -63,7 +63,7 @@ a JSON configuration:
   "mcpServers": {
     "obsidian-tasks": {
       "command": "npx",
-      "args": ["-y", "obsidian-tasks-engine-mcp@0.2.1", "-root", "/path/to/vault"]
+      "args": ["-y", "obsidian-tasks-engine-mcp@0.3.0", "-root", "/path/to/vault"]
     }
   }
 }
