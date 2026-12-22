@@ -97,6 +97,45 @@ stand for the query's own note, such as `{{query.file.folder}}` or
 `preset this_folder`, are an error here. Name the note or folder instead, for
 example `path includes Projects/`.
 
+### Two tasks with the same text
+
+The note name matters most when the task text alone is ambiguous. Say you are
+planning two trips, and both notes contain the same task. In `India.md`, it has
+to wait for the visa:
+
+```markdown
+- [ ] Apply for the visa 🆔 visa
+- [ ] Book the flights ⛔ visa
+```
+
+In `Portugal.md`, nothing is in the way:
+
+```markdown
+- [ ] Book the flights
+```
+
+> **You:** Which flights can I book now?
+
+```
+not done
+description includes flights
+is not blocked
+```
+
+The result (abridged):
+
+```markdown
+## Matches: 1 of 3 tasks
+
+<vault-content>
+- [ ] Book the flights (Portugal)
+</vault-content>
+```
+
+`is not blocked` leaves out India, and `(Portugal)` tells the assistant which
+trip the task belongs to. Without it, the answer could only be "Book the
+flights".
+
 ## Long results
 
 If a query has no `limit`, the server returns at most 100 tasks, so that a broad
