@@ -40,8 +40,8 @@ found in the vault.
 as in Obsidian, with search text unquoted. In addition:
 
 - **Always add `limit`**, and a `sort` that puts the useful tasks first.
-  Without a limit, a broad query over a large vault returns hundreds of
-  lines. The response says how many tasks were cut off, so nothing is lost
+  Without a limit, the server stops at 100 tasks, which is still a lot to
+  read. The response says how many tasks were cut off, so nothing is lost
   silently.
 - **To count, use `limit 0`.** No task text is returned at all, and the
   count is the number "before `limit`" in the response header.
@@ -170,6 +170,9 @@ vault and says in words what the query will do.
   ``Matches: 50 of 3000 tasks (180 before `limit`, 130 cut off)``, 50 tasks
   are shown, the vault holds 3000, and 180 matched the query. Report 180 as
   the answer, say that only 50 are shown, and offer the rest if it matters.
+- **"N further tasks not shown"** means that the server cut the result
+  short. Do not present it as complete: narrow the query, or raise `limit` if
+  the user really needs every task.
 - **Every warning line** (`> **Warning:** …`) changes how far the answer
   can be trusted. Pass it on. Files that could not be read mean that tasks
   are missing. Missing plugin settings mean that the vault's global filter

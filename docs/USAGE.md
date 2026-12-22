@@ -5,6 +5,7 @@ it up in an app, see [SETUP.md](SETUP.md).
 
 - [The tools](#the-tools)
 - [What a response looks like](#what-a-response-looks-like)
+- [Long results](#long-results)
 - [`show tree`](#show-tree)
 - [The vault's settings](#the-vaults-settings)
 - [Limiting what can be read](#limiting-what-can-be-read)
@@ -17,7 +18,7 @@ The server offers three tools:
 
 | Tool | Parameters | Purpose |
 |---|---|---|
-| `query_tasks` | `rootDirs?`, `filters`, `includeDetails?` | Run a query |
+| `query_tasks` | `rootDirs?`, `filters`, `includeDetails?`, `limit?` | Run a query |
 | `explain_query` | `rootDirs?`, `filters` | Only check and explain a query, without reading the vault |
 | `tasks_query_syntax` | none | Look up every available instruction, generated from the submodule's documentation |
 
@@ -26,7 +27,7 @@ force. If the engine did not understand a line, you get an error, **never** a
 silently reduced result.
 
 The tool names and parameters are the same as in the older Obsidian Tasks MCP
-server written in Go. To switch over, you only change the server's `command`
+server written in Go; only the optional `limit` is new. To switch over, you only change the server's `command`
 and `args` in the MCP configuration.
 
 ## What a response looks like
@@ -85,6 +86,29 @@ The engine chose these six tasks, not the language model, and a `tasks` block
 inside Obsidian would show the same ones. Of the five that are missing, one is
 done, two depend (⛔) on the abstract and the timber, one does not start until
 the 20th, and one has no date at all.
+
+## Long results
+
+If a query has no `limit`, the server returns at most 100 tasks, so that a broad
+question about a large vault does not fill up the assistant's context. When it
+leaves tasks out, it says so above the result:
+
+```markdown
+## Matches: 100 of 3000 tasks (440 before `limit`, 340 cut off)
+
+> **Note:** 340 further tasks not shown. The query sets no `limit`, so this
+> server stopped at 100. This is not the complete result. To see more, narrow
+> the query or set a higher `limit`.
+```
+
+The 100 tasks are the ones Obsidian would show if the query ended with
+`limit 100`. To get more or fewer, put a `limit` line in the query or use the
+tool's `limit` parameter. If both are given, the lower one applies. A `limit`
+in the vault's global query also counts, and the server then adds none.
+`limit groups to …` limits each group and not the result, so the 100 still
+apply. Items nested under a task with `show tree` are not counted.
+
+The command-line tool has no such default.
 
 ## `show tree`
 

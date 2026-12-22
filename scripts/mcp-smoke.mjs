@@ -25,7 +25,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -143,8 +143,14 @@ async function checkTools(client, era) {
     const parameters = Object.keys(queryTasks?.inputSchema?.properties ?? {}).sort();
     check(
         'query_tasks keeps the parameters of the Go server it replaces',
-        parameters.join(', ') === 'filters, includeDetails, rootDirs',
+        ['filters', 'includeDetails', 'rootDirs'].every((name) => parameters.includes(name)),
         `got: ${parameters.join(', ')}`,
+    );
+    const required = queryTasks?.inputSchema?.required ?? [];
+    check(
+        'the only addition is `limit`, and only `filters` is required',
+        parameters.join(', ') === 'filters, includeDetails, limit, rootDirs' && required.join(', ') === 'filters',
+        `got: ${parameters.join(', ')}; required: ${required.join(', ')}`,
     );
     check(
         'the tools are marked read-only',
@@ -278,6 +284,45 @@ async function checkSkillIsBundled() {
         await client.close();
     } finally {
         rmSync(alone, { recursive: true, force: true });
+    }
+}
+
+/**
+ * A result over the default limit is cut, and the answer has to say so: a
+ * silent cut would look like a complete result. Needs more tasks than the
+ * fixture vault has, hence a vault of its own.
+ */
+async function checkResultLimit() {
+    const large = mkdtempSync(join(tmpdir(), 'obsidian-tasks-large-'));
+    try {
+        writeFileSync(join(large, 'Many.md'), Array.from({ length: 130 }, (_, i) => `- [ ] task ${i}\n`).join(''));
+        const client = await connect('modern', null, ['-root', large]);
+        const run = async (args) => {
+            const response = await client.callTool({ name: 'query_tasks', arguments: { filters: 'not done', ...args } });
+            show(`query_tasks — a large vault, ${JSON.stringify(args)}`, response);
+            return { answer: text(response), shown: (text(response).match(/^- \[ \] task/gm) ?? []).length };
+        };
+        const notice = (n) => new RegExp(`> \\*\\*Note:\\*\\* ${n} further tasks not shown\\.`);
+
+        const cut = await run({});
+        check('without a limit, 100 tasks are returned', cut.shown === 100, `${cut.shown} shown`);
+        check('the answer says how many are missing', notice(30).test(cut.answer), cut.answer.slice(0, 400));
+        check(
+            'and says so before the tasks, outside the vault content',
+            cut.answer.indexOf('further tasks not shown') < cut.answer.indexOf('<vault-content>'),
+        );
+
+        const all = await run({ limit: 500 });
+        check('a higher `limit` returns them all, without a notice', all.shown === 130 && !/not shown/.test(all.answer));
+        const inQuery = await run({ filters: 'not done\nlimit 120' });
+        check("the query's own limit is respected", inQuery.shown === 120 && !/not shown/.test(inQuery.answer));
+        const few = await run({ limit: 10 });
+        check('a lower `limit` is announced as well', few.shown === 10 && notice(120).test(few.answer));
+        const count = await run({ limit: 0 });
+        check('`limit: 0` counts only', count.shown === 0 && notice(130).test(count.answer) && !count.answer.includes('<vault-content>'));
+        await client.close();
+    } finally {
+        rmSync(large, { recursive: true, force: true });
     }
 }
 
@@ -510,6 +555,7 @@ if (http) {
 } else {
     console.log('\n--- stdio, the root boundary');
     await checkStdioRootPinning();
+    await checkResultLimit();
     console.log('\n--- stdio, the skill comes from the bundle');
     await checkSkillIsBundled();
     console.log('\n--- stdio, the start');
