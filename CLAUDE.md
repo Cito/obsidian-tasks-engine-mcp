@@ -29,7 +29,7 @@ The second goal, of the same rank: **a vault is private data, and this server
 is what points a language model at it.** Correctness and security are the two
 things this project is for; a feature that trades away either is not a feature
 here. The risks and the defences that answer them are in
-`docs/ARCHITECTURE.md` under "Security is a goal of the same rank as
+`docs/ARCHITECTURE.md` under "Security matters as much as
 correctness", and the rules below are the short form.
 
 ## Before starting or resuming work

@@ -1,10 +1,9 @@
 # Security
 
-This server points a language model at somebody's notes. Security here is a
-goal of the same rank as correctness, not an afterthought — what the server
-guarantees, and how, is written down in
-**[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** under "Security is a goal of
-the same rank as correctness".
+This server points a language model at somebody's notes, so security matters
+here as much as correctness. What the server guarantees, and how, is written
+down in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** under "Security matters
+as much as correctness".
 
 ## Reporting a vulnerability
 

@@ -6,7 +6,7 @@ it up in an app, see [SETUP.md](SETUP.md).
 - [The tools](#the-tools)
 - [What a response looks like](#what-a-response-looks-like)
 - [`show tree`](#show-tree)
-- [The vault settings count](#the-vault-settings-count)
+- [The vault's settings](#the-vaults-settings)
 - [Limiting what can be read](#limiting-what-can-be-read)
 - [stdio or HTTP](#stdio-or-http)
 - [The command-line tool](#the-command-line-tool)
@@ -95,7 +95,7 @@ private *task*, but not a private *subtask* or note under a task that
 matches. If something must stay out of an answer, leave out `show tree`, and
 check that the vault's global query does not turn it on.
 
-## The vault settings count
+## The vault's settings
 
 The server reads `.obsidian/plugins/obsidian-tasks-plugin/data.json` and adopts
 the global filter, the global query and custom status symbols, as the plugin
@@ -105,7 +105,7 @@ statuses `[-]` (cancelled) would count as open.
 
 ## Limiting what can be read
 
-### The directories a call may name
+### Which directories a call can use
 
 **`-root` is a boundary on both transports.** A call may leave out `rootDirs`,
 and then the `-root` directories are used. It may also name some of them.
@@ -133,7 +133,7 @@ This is refused together with `--http`. A server started without any `-root` has
 no boundary to apply. It says so on stderr, and the caller must name the
 directories.
 
-### Releasing only part of the vault
+### Giving access to only part of the vault
 
 `-scope SUBPATH` restricts the server to one area. Whatever lies outside is
 **never read in the first place**, so this is an access boundary and not just a
@@ -257,7 +257,7 @@ WantedBy=default.target
 systemctl --user daemon-reload
 systemctl --user enable --now obsidian-tasks-mcp
 systemctl --user status obsidian-tasks-mcp     # is it up?
-journalctl --user -u obsidian-tasks-mcp -f     # what is it saying?
+journalctl --user -u obsidian-tasks-mcp -f     # follow the log
 ```
 
 > **`ExecStart` needs the absolute path to `npx`, and systemd does not see
@@ -270,7 +270,7 @@ journalctl --user -u obsidian-tasks-mcp -f     # what is it saying?
 `systemctl --user` services stop when your last session ends; `loginctl
 enable-linger $USER` keeps them running across logouts and from boot.
 
-#### What HTTP restricts
+#### Limits of HTTP mode
 
 HTTP comes with two restrictions that you cannot switch off:
 
@@ -289,7 +289,7 @@ is sent). A client that opens a connection and then sends too slowly is dropped
 after 30 seconds. How long a *query* may take is not limited yet; see
 [TODO.md](TODO.md).
 
-#### A shared secret, if the machine is shared
+#### An access token for shared machines
 
 Nothing outside this machine can reach the port. Other users and processes on
 the same machine can, though. If that matters, for example on a shared machine,
@@ -348,7 +348,7 @@ node dist/cli.js --check --summary /path/to/vault   # counts only, no task text
 
 `--check` does not run a query. It verifies properties that must hold for
 **every** vault: the line number of a task points at its line, equally indented
-siblings stay siblings, the tree is a tree, the preceding heading is right, and
+siblings stay siblings, the tree has no cycles, the preceding heading is right, and
 no character is lost while parsing.
 
 It needs no expected result and knows nothing about the content, so it works on
@@ -356,7 +356,7 @@ a vault with thousands of files as well as on a small test vault. Start here if
 you want to know whether the engine reads your vault the way Obsidian does.
 Details and limits: **[TESTS.md](TESTS.md)**.
 
-### Output that leaves the machine
+### Sharing output without task text
 
 Query results are full of task text, and a finding from `--check` quotes the
 line and names the note. Your vault is probably private, so use **`--summary`**
@@ -370,5 +370,5 @@ node dist/cli.js --check --summary /path/to/vault
 node dist/cli.js --summary /path/to/vault examples/morning-briefing.txt
 ```
 
-That way nobody has to remember to redact the output afterwards.
+So you don't have to redact the output yourself.
 `tests/selftest.ts` runs the real CLI to verify that nothing slips through.
