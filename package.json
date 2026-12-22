@@ -1,6 +1,6 @@
 {
   "name": "obsidian-tasks-engine-mcp",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "MCP server that runs the real Obsidian Tasks query engine outside of Obsidian",
   "license": "MIT",
