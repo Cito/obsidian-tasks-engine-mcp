@@ -13,7 +13,7 @@ answered by the real Obsidian Tasks query engine.**
 
 <img src="https://raw.githubusercontent.com/Cito/obsidian-tasks-engine-mcp/main/docs/images/demo.gif" width="720" alt="Screen recording: the user types “whats on this week? skip blocked”; the assistant calls query_tasks and answers with a table of six tasks, Monday to Saturday.">
 
-*A made-up vault, in real time: OpenCode with Mistral Large 4, this server and its skill.*
+*OpenCode with Mistral Large 4, using this server and its skill on a demo vault.*
 
 </div>
 
