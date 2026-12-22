@@ -253,7 +253,8 @@ workflow refuses a tag that is unsigned, unverified by GitHub, or not on
 1. Version in `package.json` (and `package-lock.json`, via
    `npm version --no-git-tag-version X.Y.Z`), the same version in every
    `obsidian-tasks-engine-mcp@…` in the README, docs/SETUP.md and
-   docs/USAGE.md (`npm test` fails while they differ), merged to `main`. Release notes ready.
+   docs/USAGE.md, and both versions in `server.json` (`npm test` fails while
+   they differ), merged to `main`. Release notes ready.
 2. `git tag -s vX.Y.Z -m "vX.Y.Z"` on that commit, `git push origin vX.Y.Z`.
 3. The workflow checks the tag and that it matches `package.json`, runs the
    whole suite and the package test again, and stages exactly the tarball
@@ -270,6 +271,12 @@ workflow refuses a tag that is unsigned, unverified by GitHub, or not on
    It has to be the latest release, because `gh skill install` takes the
    skill from there — until it exists, the skill command in docs/SETUP.md installs
    the previous version's, or nothing.
+6. The entry in the [MCP Registry](https://registry.modelcontextprotocol.io),
+   from `server.json`, with its
+   [`mcp-publisher`](https://github.com/modelcontextprotocol/registry/releases):
+   `mcp-publisher login github`, then `mcp-publisher publish`. It names the
+   vault as a plain argument and not with `-root`, because clients may write a
+   named option as `-root=…`, which the server refuses.
 
 A version on npm can never be published twice, not even after an unpublish.
 Get it right before tagging.

@@ -1217,6 +1217,23 @@ console.log('\nThe version in the README');
                 : `${page} still names ${stale.join(', ')}. Replace with ${ownVersion}.`,
         );
     }
+
+    // The entry in the MCP Registry names the version twice, and the registry
+    // compares its name with `mcpName` in the published package.
+    const { mcpName } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { mcpName: string };
+    const entry = JSON.parse(readFileSync(join(root, 'server.json'), 'utf8')) as {
+        name: string;
+        version: string;
+        description: string;
+        packages: { version: string }[];
+    };
+    check('server.json has the name from package.json', entry.name === mcpName, entry.name);
+    check(
+        `every version server.json names is this one (${ownVersion})`,
+        [entry.version, ...entry.packages.map((item) => item.version)].every((version) => version === ownVersion),
+        `${entry.version}, ${entry.packages.map((item) => item.version).join(', ')}`,
+    );
+    check('its description fits the 100 characters allowed', entry.description.length <= 100, String(entry.description.length));
 }
 
 console.log('\nReading without incident');
