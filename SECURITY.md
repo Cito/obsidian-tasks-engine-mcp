@@ -54,10 +54,10 @@ Anything that breaks one of the guarantees the server makes:
   directory — both by design, both off by default.
 - **The subtree under `show tree`.** The items nested under a matching
   task come out whether or not they match the query's filters, as in
-  Obsidian — documented in the README and in docs/ARCHITECTURE.md. Anything
+  Obsidian — documented in docs/USAGE.md and in docs/ARCHITECTURE.md. Anything
   that is *not* nested under a matching task coming out still counts.
-- **The limits documented as such** in docs/ARCHITECTURE.md under "Risks that
-  have no fix here, only honesty": task text reaching the model, output
+- **The limits documented as such** in docs/ARCHITECTURE.md under "Risks we
+  cannot fix here": task text reaching the model, output
   outliving the query, a model being talked round by instructions written in a
   note, and an expensive query taking a long time.
 - **Bugs in the code this server builds on** that do not cross one of the

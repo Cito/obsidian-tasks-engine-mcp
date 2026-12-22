@@ -193,9 +193,11 @@ any bump.
 
 | | |
 |---|---|
-| [README.md](README.md) | for users: set up, use, check your own vault |
+| [README.md](README.md) | for users: the short version, on one page |
+| [docs/SETUP.md](docs/SETUP.md) | for users: every app, updates, the skill, building from source |
+| [docs/USAGE.md](docs/USAGE.md) | for users: the tools, HTTP, scope, the CLI, checking your own vault |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | why the project is built this way |
-| [docs/TESTS.md](docs/TESTS.md) | the three layers of checking and their limits |
+| [docs/TESTS.md](docs/TESTS.md) | the four layers of checking and their limits |
 | [docs/TODO.md](docs/TODO.md) | what is open — and, in ARCHITECTURE.md, what is ruled out |
 | [CLAUDE.md](CLAUDE.md) | guard rails for work with Claude Code |
 | `.claude/skills/obsidian-tasks-engine/` | detailed map of the engine: which vendor class does what |
@@ -250,8 +252,8 @@ workflow refuses a tag that is unsigned, unverified by GitHub, or not on
 
 1. Version in `package.json` (and `package-lock.json`, via
    `npm version --no-git-tag-version X.Y.Z`), the same version in every
-   `obsidian-tasks-engine-mcp@…` the README's setup shows (`npm test` fails
-   while they differ), merged to `main`. Release notes ready.
+   `obsidian-tasks-engine-mcp@…` in the README, docs/SETUP.md and
+   docs/USAGE.md (`npm test` fails while they differ), merged to `main`. Release notes ready.
 2. `git tag -s vX.Y.Z -m "vX.Y.Z"` on that commit, `git push origin vX.Y.Z`.
 3. The workflow checks the tag and that it matches `package.json`, runs the
    whole suite and the package test again, and stages exactly the tarball
@@ -266,7 +268,7 @@ workflow refuses a tag that is unsigned, unverified by GitHub, or not on
 5. Once the package is on npm, the release page:
    `gh release create vX.Y.Z --verify-tag --title vX.Y.Z --notes-file …`.
    It has to be the latest release, because `gh skill install` takes the
-   skill from there — until it exists, the README's skill command installs
+   skill from there — until it exists, the skill command in docs/SETUP.md installs
    the previous version's, or nothing.
 
 A version on npm can never be published twice, not even after an unpublish.

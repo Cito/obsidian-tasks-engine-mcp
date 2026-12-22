@@ -132,7 +132,7 @@ jobs:
       # The engine's own test data has file names that exceed Windows' old
       # 260-character path limit, and the checkout fails without this. A
       # Windows user cloning the repository needs the same setting; the
-      # README says so.
+      # docs/SETUP.md says so.
       - name: Long paths (Windows)
         if: runner.os == 'Windows'
         run: git config --global core.longpaths true
