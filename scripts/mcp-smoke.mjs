@@ -463,6 +463,8 @@ function checkStart() {
         inside.status === 0 && inside.stderr.includes('no .obsidian folder'),
         `exit ${inside.status}: ${inside.stderr}`,
     );
+    const scope = run('-root', vault, '-scope', 'Subfoldr');
+    check('a mistyped -scope refuses to start', scope.status === 2 && scope.stderr.includes('no such folder'), scope.stderr);
     const real = run('-root', vault);
     check('the vault\'s top folder starts without a word', real.status === 0 && real.stderr === '', real.stderr);
 }

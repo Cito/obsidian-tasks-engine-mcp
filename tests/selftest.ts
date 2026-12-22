@@ -443,6 +443,14 @@ console.log('\nLimits added to a query');
     }
 }
 
+/** The message of a run that has to fail; empty if it returned a result. */
+function refusal(run: Promise<unknown>): Promise<string> {
+    return run.then(
+        () => '',
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+}
+
 console.log('\nScope');
 {
     const whole = await runQuery([vault], 'not done', { enableJs: true });
@@ -468,13 +476,17 @@ console.log('\nScope');
     check('without a scope it stays null', whole.stats.scope === null, String(whole.stats.scope));
 
     // A mistyped scope would otherwise look like a vault without tasks.
-    const missing = await runQuery([vault], 'not done', { enableJs: true, scope: 'DoesNotExist' });
+    const missing = await refusal(runQuery([vault], 'not done', { enableJs: true, scope: 'DoesNotExist' }));
     check(
-        'a scope that does not exist is reported',
-        missing.problems.length === 1 &&
-            missing.total === 0 &&
-            missing.problems[0] === 'DoesNotExist: does not exist — this scope was skipped.',
-        missing.problems.join('\n'),
+        'a scope that does not exist is an error, not an empty result',
+        missing.includes('DoesNotExist: does not exist — this scope was skipped.'),
+        missing,
+    );
+    const inOne = await runQuery([vault, join(vault, 'Subfolder')], 'not done', { enableJs: true, scope: 'Subfolder' });
+    check(
+        'a scope that only one of two vaults has stays a warning',
+        inOne.total > 0 && inOne.problems.length === 1,
+        inOne.problems.join('\n'),
     );
 
     // The commonest first-run mistake: the path to the vault is wrong.
@@ -486,12 +498,10 @@ console.log('\nScope');
         noVault.problems.join('\n'),
     );
 
-    const outside = await runQuery([vault], 'not done', { enableJs: true, scope: '../fixture-vault-filter' });
-    check(
-        'a scope containing .. does not lead out of the vault',
-        outside.total === 0 && outside.problems.some((problem) => problem.includes('outside')),
-        outside.problems.join('\n'),
+    const outside = await refusal(
+        runQuery([vault], 'not done', { enableJs: true, scope: '../fixture-vault-filter' }),
     );
+    check('a scope containing .. does not lead out of the vault', outside.includes('outside'), outside);
 }
 
 /**
@@ -673,12 +683,11 @@ console.log('\nPaths as Windows and macOS spell them');
         // -scope names a folder inside the vault. One that is itself a link
         // out of it passed the text check and was then read in full, with no
         // report: the walk took the link's target as its boundary.
-        const scoped = await runQuery([vaultDir], 'not done', { scope: 'Junction' });
+        const scoped = await refusal(runQuery([vaultDir], 'not done', { scope: 'Junction' }));
         check(
             'a scope that is a link out of the vault is refused, and says so',
-            scoped.tasks.length === 0 &&
-                scoped.problems.includes("scope 'Junction' leads outside the vault — skipped."),
-            `${descriptions(scoped).join(' | ')}\n${scoped.problems.join('\n')}`,
+            scoped.includes("scope 'Junction' leads outside the vault — skipped."),
+            scoped,
         );
         const scopedInside = await runQuery([vaultDir], 'not done', { scope: 'Inner' });
         check(

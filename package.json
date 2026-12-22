@@ -48,6 +48,7 @@
     "flatpickr": "^4.6.13",
     "i18next": "^24.2.1",
     "moment": "^2.31.0",
+    "monkey-around": "^3.0.0",
     "mustache": "^4.2.0",
     "mustache-validator": "^0.2.0",
     "rrule": "^2.8.1",

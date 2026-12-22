@@ -184,8 +184,10 @@ root. With `-root /path/to/vault/Projects`, the server would find the
 npx -y obsidian-tasks-engine-mcp@0.3.0 -root /path/to/vault -scope Projects
 ```
 
-If a scope does not exist or contains `..`, you get an entry under "Problems
-while reading" and not just an empty result.
+If a scope does not exist or leads out of the vault, the server refuses to start,
+and a query returns an error, not an empty result. With several vaults it is
+enough that one of them has the folder; the others are reported under "Problems
+while reading".
 
 The server also does **not follow symbolic links that point out of the area it
 reads**. Otherwise a single link inside the vault would be enough to get around

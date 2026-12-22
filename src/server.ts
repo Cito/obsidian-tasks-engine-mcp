@@ -37,6 +37,7 @@ import { createServer as createHttpServer, type IncomingMessage, type ServerResp
 import { join } from 'node:path';
 
 import { createServer, type ServerConfig } from './mcp';
+import { isInside } from './paths';
 import { loadSkills } from './skills';
 import { versionLine } from './version';
 
@@ -114,7 +115,7 @@ if (error) {
     process.exit(2);
 }
 
-const rootProblem = checkRoots(roots);
+const rootProblem = checkRoots(roots, scope);
 if (rootProblem) {
     process.stderr.write(`${rootProblem}\n`);
     process.exit(2);
@@ -338,7 +339,7 @@ function parseArgs(args: string[]): {
  * The message names the path as given: it comes from the command line, which
  * the reader wrote, not from a call.
  */
-function checkRoots(roots: string[]): string | undefined {
+function checkRoots(roots: string[], scope: string | undefined): string | undefined {
     for (const root of roots) {
         let isDirectory: boolean;
         try {
@@ -358,5 +359,18 @@ function checkRoots(roots: string[]): string | undefined {
             );
         }
     }
+    // The same for a mistyped `-scope`. One vault that has the folder is enough.
+    if (scope && roots.length > 0 && !roots.some((root) => isFolderInside(root, scope))) {
+        return `-scope ${scope}: no such folder inside the -root directories.`;
+    }
     return undefined;
+}
+
+function isFolderInside(root: string, scope: string): boolean {
+    const folder = join(root, scope);
+    try {
+        return isInside(folder, root) && statSync(folder).isDirectory();
+    } catch {
+        return false;
+    }
 }
