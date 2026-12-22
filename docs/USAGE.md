@@ -55,16 +55,16 @@ result, fenced off as data, followed by how every line was understood
 
 <vault-content>
 #### [[Conference talk]]
-- [ ] Send abstract to the programme committee 🆔 abstract ⏫ 📅 2026-09-14
-- [ ] Book train to Berlin 📅 2026-09-16
+- [ ] Send abstract to the programme committee 🆔 abstract ⏫ 📅 2026-09-14 (Conference talk)
+- [ ] Book train to Berlin 📅 2026-09-16 (Conference talk)
 
 #### [[Garden shed]]
-- [ ] Order timber 🆔 timber 🔼 📅 2026-09-15
+- [ ] Order timber 🆔 timber 🔼 📅 2026-09-15 (Garden shed)
 
 #### [[Household]]
-- [ ] Renew passport ⏫ 📅 2026-09-11
-- [ ] Water the plants 🔁 every 3 days 📅 2026-09-13
-- [ ] Call the dentist ⏳ 2026-09-12
+- [ ] Renew passport ⏫ 📅 2026-09-11 (Household)
+- [ ] Water the plants 🔁 every 3 days 📅 2026-09-13 (Household)
+- [ ] Call the dentist ⏳ 2026-09-12 (Household)
 </vault-content>
 
 ## Query as it ran
@@ -86,6 +86,16 @@ The engine chose these six tasks, not the language model, and a `tasks` block
 inside Obsidian would show the same ones. Of the five that are missing, one is
 done, two depend (⛔) on the abstract and the timber, one does not start until
 the 20th, and one has no date at all.
+
+As in Obsidian, each task is followed by the note it is in, and by the heading
+above it if that is not the same: `(Note > Heading)`. If several notes have the
+same name, you see the path instead. `hide backlink` in the query leaves this
+out.
+
+A query sent to the server is not in a note. So placeholders and presets that
+stand for the query's own note, such as `{{query.file.folder}}` or
+`preset this_folder`, are an error here. Name the note or folder instead, for
+example `path includes Projects/`.
 
 ## Long results
 

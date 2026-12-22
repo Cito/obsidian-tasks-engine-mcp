@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 
 import { runQuery, withoutSortKey, type QueryOutcome } from '../src/engine';
 import { checkVault, RULES } from '../src/invariants';
+import { report } from '../src/mcp';
+import { isInside, vaultRelative } from '../src/paths';
 
 // The build output lives in dist/, so go one level up from the bundle.
 const vault = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'fixture-vault');
@@ -69,6 +71,102 @@ console.log('\nCode blocks and frontmatter are not task sources');
 
     const real = await ask('description includes Real task');
     check('the real task next to them is found', real.matched === 1);
+
+    const examples = await ask('description includes example line');
+    check('nothing out of a block inside a list item or a callout', examples.matched === 0, descriptions(examples).join(' | '));
+    const around = await ask('description includes around a block\nshow tree\nhide backlink');
+    check(
+        'the tasks around such blocks are found, with their tree',
+        around.markdown.trim() ===
+            [
+                '- [ ] Parent around a block',
+                '    - [ ] Child around a block',
+                '- [ ] Numbered around a block',
+                '- [ ] After an unclosed one, around a block',
+                '- [ ] Callout around a block',
+                '    - [ ] Callout child around a block',
+                '- [ ] Below inline code, around a block',
+            ].join('\n'),
+        around.markdown,
+    );
+}
+
+console.log('\nWhere a task is');
+{
+    const last = (outcome: QueryOutcome) => outcome.markdown.trim().split('\n').at(-1) ?? '';
+    const shown = await ask('description includes second heading');
+    check('a task is followed by its note and heading', / \(Headings > Second[^)]*\)$/.test(last(shown)), shown.markdown);
+    const hidden = await ask('description includes second heading\nhide backlink');
+    check('hide backlink leaves that out', hidden.matched === 1 && !hidden.markdown.includes('(Headings'), hidden.markdown);
+
+    const nested = await ask('path includes Tree\nnot done\nshow tree\nhide nested backlink');
+    check(
+        'hide nested backlink leaves it out below the first level',
+        /^- \[ \] Take over the world \(Tree\)$/m.test(nested.markdown) && !/^ +- .*\(Tree\)$/m.test(nested.markdown),
+        nested.markdown,
+    );
+
+    const temporary = mkdtempSync(join(tmpdir(), 'tasks-names-'));
+    try {
+        mkdirSync(join(temporary, 'Work'));
+        mkdirSync(join(temporary, 'Home'));
+        writeFileSync(join(temporary, 'Work', 'List.md'), '- [ ] at work\n');
+        writeFileSync(join(temporary, 'Home', 'List.md'), '# To do\n- [ ] at home\n');
+        const same = await runQuery([temporary], 'not done\nsort by path');
+        check(
+            'a note whose name is not unique is shown with its path, as in Obsidian',
+            same.markdown === '- [ ] at home (/Home/List.md > To do)\n- [ ] at work (/Work/List.md)',
+            same.markdown,
+        );
+
+        // Named twice, or together with one of its folders.
+        for (const roots of [
+            [temporary, `${temporary}/`],
+            [temporary, join(temporary, 'Work')],
+            [join(temporary, 'Work'), temporary],
+        ]) {
+            const twice = await runQuery(roots, 'not done');
+            check(
+                `overlapping roots return a task once (${roots.map((root) => root.slice(temporary.length) || '.').join(' and ')})`,
+                twice.total === 2 && twice.problems.length === 0,
+                `${twice.total} tasks\n${twice.problems.join('\n')}`,
+            );
+        }
+    } finally {
+        rmSync(temporary, { recursive: true, force: true });
+    }
+}
+
+console.log('\nA query that asks about its own note');
+{
+    // There is no such note. With an empty path these used to become filters
+    // that match everything.
+    for (const line of [
+        'path includes {{query.file.path}}',
+        'folder includes {{query.file.folder}}',
+        "description includes {{query.file.property('project')}}",
+        'preset this_file',
+        'preset this_folder',
+        'preset this_root',
+    ]) {
+        const outcome = await runQuery([vault], line);
+        check(
+            `\`${line}\` is an error`,
+            outcome.matched === 0 && (outcome.error ?? '').includes('this query is not in a note') &&
+                outcome.explanation.includes('this query is not in a note'),
+            `${outcome.matched} matches, error: ${outcome.error}`,
+        );
+    }
+    const comment = await runQuery([vault], '# {{query.file.path}}\nnot done');
+    check('in a comment it is not', comment.error === null && comment.matched > 0, String(comment.error));
+}
+
+console.log('\nA query that fails while running');
+{
+    const outcome = await runQuery([vault], 'filter by function task.no.such.thing', { enableJs: true });
+    const text = report(outcome, false, '', undefined);
+    check('the answer says so', outcome.searchError !== null && text.includes('## Error while running'), text);
+    check('and does not claim that nothing matched', !/## Matches|No task matches/.test(text), text);
 }
 
 console.log('\nLine numbers and headings');
@@ -91,7 +189,7 @@ console.log('\nLine numbers and headings');
 
 console.log('\nList tree');
 {
-    const outcome = await ask('path includes Tree\nnot done\nshow tree');
+    const outcome = await ask('path includes Tree\nnot done\nshow tree\nhide backlink');
     check(
         'child tasks appear indented under the parent task',
         /- \[ \] Take over the world\n {4}- \[ \] Draft the world domination plan\n {8}- \[ \] Pick a suitably ominous font/.test(
@@ -116,7 +214,7 @@ console.log('\nList tree');
     // The other half of the boundary in ARCHITECTURE.md: the tree brings what
     // is nested *under* a matching task, never what is around or above it. A
     // matching child of a parent that does not match comes out on its own.
-    const child = await ask('path includes Tree\ndescription includes milk\nshow tree');
+    const child = await ask('path includes Tree\ndescription includes milk\nshow tree\nhide backlink');
     check(
         'a matching child comes out without its parent or its siblings',
         child.markdown.trim() === '- [ ] Buy milk for the victory speech',
@@ -186,7 +284,7 @@ console.log('\nTab indentation');
 {
     // Regression: indentation was measured in columns (tab = 4), the content
     // column in characters. Tab-indented siblings were nested into a staircase.
-    const outcome = await ask('path includes Tabs\nnot done\nshow tree');
+    const outcome = await ask('path includes Tabs\nnot done\nshow tree\nhide backlink');
     check(
         'tab-indented siblings stay siblings',
         /- \[ \] First child\n {4}- \[ \] Second child\n {8}- \[ \] Grandchild/.test(outcome.markdown),
@@ -627,6 +725,33 @@ console.log('\nPaths as Windows and macOS spell them');
  */
 console.log("\nProblems are said in the vault's own terms");
 {
+    // A vault can be a whole drive: `D:\` already ends in the separator.
+    const top = resolve('/');
+    check('a file on a drive is inside it', isInside(join(top, 'Note.md'), top));
+    check('and is named relative to it', vaultRelative(join(top, 'Sub', 'Note.md'), top) === 'Sub/Note.md');
+    check('a folder with a longer name is still outside', !isInside(join(top, 'Vault2'), join(top, 'Vault')));
+}
+{
+    const temporary = mkdtempSync(join(tmpdir(), 'tasks-settings-'));
+    try {
+        const settingsDir = join(temporary, '.obsidian', 'plugins', 'obsidian-tasks-plugin');
+        mkdirSync(settingsDir, { recursive: true });
+        writeFileSync(join(settingsDir, 'data.json'), '{"globalFilter": #private-filter}');
+        writeFileSync(join(temporary, 'Bom.md'), '\uFEFF---\ntags: [marked]\n---\n- [ ] Task behind a byte order mark\n');
+        const outcome = await runQuery([temporary], 'not done');
+        const warning = outcome.settings.warnings.join('\n');
+        check(
+            'broken settings are reported without quoting them',
+            warning.includes('not valid JSON') && !warning.includes('private'),
+            warning,
+        );
+        const marked = await runQuery([temporary], "filter by function task.file.tags.includes('#marked')", { enableJs: true });
+        check('a byte order mark does not hide the frontmatter', marked.matched === 1, String(marked.matched));
+    } finally {
+        rmSync(temporary, { recursive: true, force: true });
+    }
+}
+{
     const temporary = mkdtempSync(join(tmpdir(), 'tasks-reports-'));
     const reportVault = join(temporary, 'Vault');
     const secret = 'A line nobody outside this vault may read';
@@ -704,7 +829,7 @@ console.log('\nCarriage-return line endings (CRLF)');
     // Regression: without CRLF normalisation the line analysis recognised
     // neither headings nor list items. A file from Windows then yielded
     // **zero** tasks — silently, without a message.
-    const outcome = await ask('path includes Line-Endings\nshow tree');
+    const outcome = await ask('path includes Line-Endings\nshow tree\nhide backlink');
     check('tasks from a CRLF file are found', outcome.total > 0 && outcome.matched === 4, String(outcome.matched));
     check(
         'no carriage return in the description',
@@ -725,7 +850,7 @@ console.log('\nCarriage-return line endings (CRLF)');
 
 console.log('\nBlock quotes and callouts');
 {
-    const outcome = await ask('path includes Quotes\nnot done\nshow tree');
+    const outcome = await ask('path includes Quotes\nnot done\nshow tree\nhide backlink');
     check('tasks inside a callout are found', outcome.markdown.includes('Task in the callout'), outcome.markdown);
     check('tasks inside a block quote are found', outcome.markdown.includes('Task in the quote'), outcome.markdown);
     check(
@@ -742,7 +867,7 @@ console.log('\nNumbered lists as parents');
     // The content column depends on the width of the list marker: `10.` is
     // three characters wide, `-` is one. Comparing indentation alone turns
     // siblings into a staircase.
-    const outcome = await ask('path includes Numbered\nnot done\nshow tree');
+    const outcome = await ask('path includes Numbered\nnot done\nshow tree\nhide backlink');
     check(
         'children under a single digit stay siblings',
         /- \[ \] Child under a single digit\n- \[ \] Sibling under a single digit/.test(outcome.markdown),
@@ -757,7 +882,7 @@ console.log('\nNumbered lists as parents');
 
 console.log('\nDeep nesting and mixed list markers');
 {
-    const outcome = await ask('path includes Nesting\nnot done\nshow tree');
+    const outcome = await ask('path includes Nesting\nnot done\nshow tree\nhide backlink');
     check('six levels stay six levels', /\n {20}- \[ \] Level six/.test(outcome.markdown), outcome.markdown);
     check(
         'asterisks and plus signs carry the tree just as well',
@@ -838,7 +963,7 @@ console.log('\nWriting systems');
         check(`${file}: a tag in this script is found`, tagged.matched === 1, String(tagged.matched));
     }
 
-    const tree = await ask('path includes Languages/日本語\nnot done\nshow tree');
+    const tree = await ask('path includes Languages/日本語\nnot done\nshow tree\nhide backlink');
     check(
         'the tree works in Japanese too',
         /- \[ \] 世界征服をする 🌍\n {4}- \[ \] 征服計画書を書く/.test(tree.markdown),

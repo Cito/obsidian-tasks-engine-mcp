@@ -29,7 +29,8 @@ import { relative, resolve, sep } from 'node:path';
 export function isInside(path: string, base: string): boolean {
     const from = resolve(base);
     const to = resolve(path);
-    return to === from || to.startsWith(from + sep);
+    // The top of a drive (`D:\`, or `/`) ends in a separator already.
+    return to === from || to.startsWith(from.endsWith(sep) ? from : from + sep);
 }
 
 /**
