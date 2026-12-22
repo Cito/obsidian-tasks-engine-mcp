@@ -97,6 +97,45 @@ stand for the query's own note, such as `{{query.file.folder}}` or
 `preset this_folder`, are an error here. Name the note or folder instead, for
 example `path includes Projects/`.
 
+### Two tasks with the same text
+
+The note name matters most when the task text alone is ambiguous. Say you edit
+videos, and two of your notes contain the same task. In `Wedding.md`, it has to
+wait for the music:
+
+```markdown
+- [ ] License the music 🆔 music
+- [ ] Send the cut ⛔ music
+```
+
+In `Interview.md`, nothing is in the way:
+
+```markdown
+- [ ] Send the cut
+```
+
+> **You:** Which cut can I send today?
+
+```
+not done
+description includes send the cut
+is not blocked
+```
+
+The result (abridged):
+
+```markdown
+## Matches: 1 of 3 tasks
+
+<vault-content>
+- [ ] Send the cut (Interview)
+</vault-content>
+```
+
+`is not blocked` leaves out the wedding, and `(Interview)` tells the assistant
+which of the two cuts is ready. Without it, the answer could only be "Send the
+cut".
+
 ## Long results
 
 If a query has no `limit`, the server returns at most 100 tasks, so that a broad
