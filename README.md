@@ -11,6 +11,10 @@ answered by the real Obsidian Tasks query engine.**
 [![Node.js ≥ 22.12](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.12-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/github/license/Cito/obsidian-tasks-engine-mcp)](LICENSE)
 
+<img src="https://raw.githubusercontent.com/Cito/obsidian-tasks-engine-mcp/main/docs/images/demo.gif" width="720" alt="Screen recording: the user types “whats on this week? skip blocked”; the assistant calls query_tasks and answers with a table of six tasks, Monday to Saturday.">
+
+*A made-up vault, in real time: OpenCode with Mistral Large 4, this server and its skill.*
+
 </div>
 
 An [MCP](https://modelcontextprotocol.io) server that runs the **real query
