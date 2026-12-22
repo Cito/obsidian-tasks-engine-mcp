@@ -27,7 +27,7 @@ along through import chains and are never called.
 the engine is missing something at run time, it belongs in the shim. See
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-## The alias instead of an Obsidian mock
+## An alias replaces the `obsidian` module
 
 At build time esbuild aliases the module `obsidian` to `src/obsidian-shim.ts`
 (`scripts/build.mjs`). The alternative was to rewrite the vendor imports, but
@@ -53,7 +53,7 @@ This puts the hard part of the project in **one** place: `src/metadata.ts` has t
 produce the same cache as Obsidian. That is why we compare it with real Obsidian
 data; see [TESTS.md](TESTS.md).
 
-## The vault settings count
+## The vault's settings are applied
 
 The server reads `.obsidian/plugins/obsidian-tasks-plugin/data.json` and adopts
 the global filter, the global query and custom status symbols, as the plugin
@@ -75,8 +75,8 @@ against vaults with different settings would mix them up. The answer would look
 perfectly ordinary and be wrong, for example with the tasks of one vault
 stripped of the other vault's global filter. Over stdio this was mostly
 theoretical, but over HTTP the SDK builds a server per request and concurrent
-calls are normal. The engine never supported parallel queries, so the lock
-costs us nothing we had. The alternative, one process per request, would be
+calls are normal. The engine never supported parallel queries, so we lose
+nothing by the lock. The alternative, one process per request, would be
 worse.
 
 One setting **cannot** be read from outside: Obsidian keeps
@@ -89,9 +89,9 @@ Turning it on lets arbitrary JavaScript from the query run.
 ```
 src/bootstrap.ts       sets up what has to exist before the first task is parsed
 src/obsidian-shim.ts   replacement for the runtime symbols from 'obsidian'
-src/metadata.ts        Markdown → Obsidian's CachedMetadata   ← the heart
+src/metadata.ts        Markdown → Obsidian's CachedMetadata (the central part)
 src/settings.ts        adopt the vault settings
-src/paths.ts           how a path is compared, and how a problem is said
+src/paths.ts           how a path is compared, and how a problem is worded
 src/vault.ts           read the vault → Task[], via the plugin's FileParser
 src/engine.ts          build, run and shape the query
 src/invariants.ts      checks that hold for every vault (--check)
@@ -104,7 +104,7 @@ src/version.ts         this version and the engine's, baked in at build time
 vendor/obsidian-tasks  submodule, unmodified
 ```
 
-## TypeScript stays, and why the measurements do not decide that
+## TypeScript stays, and speed is not the reason
 
 In a vault with roughly 3000 files and 780 tasks, parsing takes about 200 ms and
 a query about 30 ms. The first version, which parsed line by line itself, needed
@@ -135,7 +135,7 @@ returned as an empty result. We have already needed this: files from Windows
 once yielded zero tasks because of their CRLF line endings, and nothing said so;
 see [TESTS.md](TESTS.md).
 
-## Security is a goal of the same rank as correctness
+## Security matters as much as correctness
 
 A vault holds much more than tasks. It is somebody's notes: medical
 appointments, salaries, names of people who never agreed to end up in a model's
@@ -147,7 +147,7 @@ prevents it, so that a later change does not remove it by accident.
 
 ### 1. Nothing leaves the vault that was not asked for
 
-Reading files outside the configured roots would do real damage most quickly.
+The quickest way to do real damage is to read files outside the configured roots.
 `~/.ssh/id_ed25519` is not Markdown, but `~/Documents/tax-2024.md` is, and a
 query that finds "tasks" in it returns its lines.
 
@@ -258,8 +258,8 @@ one feature that does is off by default.
   holds only that file). The text is bundled at build time and served from
   memory, so `resources/read` reaches neither the file system nor a vault. Any
   other URI is refused with `-32602`, including `..` and its percent-encoded
-  forms. `scripts/mcp-smoke.mjs` checks this on both transports and in both eras,
-  and also checks that a lone copy of the server still serves the skill. If a
+  forms. `scripts/mcp-smoke.mjs` checks this on both transports and with both
+  protocol versions, and also checks that a lone copy of the server still serves the skill. If a
   skill, resource or template were ever read from disk at run time, that would be
   a new path to the file system and would need the same boundary as the vault
   walk.
@@ -362,7 +362,7 @@ one, and nothing in `.obsidian/` either.
 
 Any tool that works on a vault carries two risks, and this decision addresses
 only one of them. The first is that the contents leak. Being read-only does not
-help there; see "Security is a goal of the same rank as correctness" above. The
+help there; see "Security matters as much as correctness" above. The
 second is that the vault is **damaged**: notes rewritten wrongly, a task mangled
 by a parsing edge case, an edit landing while Obsidian has the file open. A
 server that never writes cannot cause any of that. With a single write path, we

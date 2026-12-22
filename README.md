@@ -2,8 +2,8 @@
 
 # Obsidian Tasks Engine MCP
 
-**Your whole task list, one question away,
-answered by the real Obsidian Tasks query engine.**
+**Let your AI assistant query your Obsidian tasks
+with the plugin's own engine.**
 
 [![CI](https://github.com/Cito/obsidian-tasks-engine-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Cito/obsidian-tasks-engine-mcp/actions/workflows/ci.yml)
 [![Obsidian Tasks 8.7.0](https://img.shields.io/badge/Obsidian%20Tasks-8.7.0-7C3AED?logo=obsidian&logoColor=white)](https://github.com/obsidian-tasks-group/obsidian-tasks)
@@ -13,13 +13,13 @@ answered by the real Obsidian Tasks query engine.**
 
 <img src="https://raw.githubusercontent.com/Cito/obsidian-tasks-engine-mcp/main/docs/images/demo.gif" width="720" alt="Screen recording: the user types “whats on this week? skip blocked”; the assistant calls query_tasks and answers with a table of six tasks, Monday to Saturday.">
 
-*A made-up vault, in real time: OpenCode with Mistral Large 4, this server and its skill.*
+*OpenCode with Mistral Large 4, using this server and its skill on a demo vault.*
 
 </div>
 
-Ask your AI assistant what is due this week, what is blocked or what you
-finished last month, and it answers from the tasks in your
-[Obsidian](https://obsidian.md) vault.
+Ask what is due this week, what is blocked or what you finished last month, and
+your assistant answers from the tasks in your [Obsidian](https://obsidian.md)
+vault.
 
 This [MCP](https://modelcontextprotocol.io) server gives the assistant the
 [query language] of the
@@ -32,7 +32,7 @@ tasks here as in a `tasks` block in Obsidian.
   as `filter by function`, are switched off.
 - **No filter is dropped silently.** The assistant gets an error for a line the
   engine does not understand, never a quietly reduced result.
-- **It never writes to your vault**, and it reads nothing outside of it.
+- **It never writes to your vault**, and it reads nothing outside it.
 - **Obsidian does not have to be running**, or even be installed.
 
 ## Setup
@@ -71,11 +71,19 @@ a JSON configuration:
 
 **3.** Quit the app completely, start it again, and ask: "What's on this week?"
 
-**[docs/SETUP.md](docs/SETUP.md)** has VS Code with GitHub Copilot, notes for
-Windows, help if the app cannot find `npx`, updates, and the
-[skill](docs/SETUP.md#a-skill-for-the-assistant) that teaches the assistant when
-to query. Some apps, Claude Code among them, get the skill from the server
-automatically.
+If something does not work, or for VS Code with GitHub Copilot, Windows and
+other details, see **[docs/SETUP.md](docs/SETUP.md)**.
+
+### Updates
+
+The command names a version, so you decide when to update: change the number and
+restart the app. [More about updates](docs/SETUP.md#updates-and-working-offline).
+
+### A skill for the assistant
+
+The skill teaches the assistant when to query and how to read the answer. Some
+apps, Claude Code among them, get it from the server automatically. For the
+others, [install it](docs/SETUP.md#a-skill-for-the-assistant).
 
 ## An example
 
@@ -105,12 +113,12 @@ response](docs/USAGE.md#what-a-response-looks-like).
 - It returns only tasks, plus the items nested under them if the query says
   `show tree`. Those nested items come along
   [even if they do not match the query](docs/USAGE.md#show-tree).
-- It makes no network calls itself. The answers do go to your assistant, and
-  with a cloud model that means to its provider.
+- The server makes no network calls. Its answers go to your assistant, though, and
+  if that uses a cloud model, to the model's provider.
 - The optional HTTP mode listens on this machine only.
 
 The full risk model is in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#security-is-a-goal-of-the-same-rank-as-correctness).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#security-matters-as-much-as-correctness).
 Please report security problems privately, as described in
 [SECURITY.md](SECURITY.md).
 
@@ -132,7 +140,7 @@ This server is a thin layer on top of other people's work.
 
 - **[Obsidian](https://obsidian.md)**, made by a small independent team founded
   by Erica Xu and Shida Li, keeps notes as plain Markdown files in a folder.
-  That is the only reason a vault can be read without the app.
+  That is why other programs can read a vault, too.
 - **[Obsidian Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks)**,
   created by Martin Schenck and developed and maintained by Clare Macrae and
   Ilyas Landikov, together with many contributors. This server runs their query
