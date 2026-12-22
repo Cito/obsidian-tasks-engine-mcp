@@ -958,7 +958,7 @@ console.log('\nThird-party notices');
  * Prose that repeats a fact recorded elsewhere goes stale — the pin moves
  * and nobody thinks of the README. Rather than leave that to memory, the
  * claim is checked: `manifest.json` is a tracked file, so it is there even
- * in the `--depth 1` clone the README suggests, and no git or tags are
+ * in the `--depth 1` clone docs/SETUP.md suggests, and no git or tags are
  * needed to read it.
  */
 console.log('\nThe version in the README');
@@ -990,22 +990,25 @@ console.log('\nThe version in the README');
             : `the README badge says ${badge}, the submodule is at ${version}. Update the badge.`,
     );
 
-    // The setup pins this package's version in every command it shows, so
-    // that an update is the reader's decision. Every pin has to name the
-    // version being released — bumping package.json without the README would
+    // The documentation pins this package's version in every command it shows,
+    // so that an update is the reader's decision. Every pin has to name the
+    // version being released — bumping package.json without these pages would
     // hand readers the previous release.
     const { version: ownVersion } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
         version: string;
     };
-    const pins = [...readme.matchAll(/obsidian-tasks-engine-mcp@(\d+\.\d+\.\d+)/g)].map((match) => match[1]);
-    const stale = [...new Set(pins.filter((pin) => pin !== ownVersion))];
-    check(
-        `every version the README's setup names is this one (${ownVersion}, ${pins.length} places)`,
-        pins.length > 0 && stale.length === 0,
-        pins.length === 0
-            ? 'README.md names no obsidian-tasks-engine-mcp@VERSION — the setup should pin one.'
-            : `README.md still names ${stale.join(', ')}. Replace with ${ownVersion}.`,
-    );
+    for (const page of ['README.md', 'docs/SETUP.md', 'docs/USAGE.md']) {
+        const text = readFileSync(join(root, page), 'utf8');
+        const pins = [...text.matchAll(/obsidian-tasks-engine-mcp@(\d+\.\d+\.\d+)/g)].map((match) => match[1]);
+        const stale = [...new Set(pins.filter((pin) => pin !== ownVersion))];
+        check(
+            `every version ${page} names is this one (${ownVersion}, ${pins.length} places)`,
+            pins.length > 0 && stale.length === 0,
+            pins.length === 0
+                ? `${page} names no obsidian-tasks-engine-mcp@VERSION — its commands should pin one.`
+                : `${page} still names ${stale.join(', ')}. Replace with ${ownVersion}.`,
+        );
+    }
 }
 
 console.log('\nReading without incident');

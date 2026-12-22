@@ -1,27 +1,27 @@
 # Decisions
 
-Why the project is built the way it is. For contributors — users will find
-what they need in the [README](../README.md).
+Why the project is built the way it is. This is for contributors; users will
+find what they need in the [README](../README.md).
 
-This is **not** a blueprint of the engine. Which vendor class is responsible
-for what, which runtime symbols the shim has to provide and in which order the
-plugin starts up is in the detailed map
-`.claude/skills/obsidian-tasks-engine/SKILL.md`. What follows are only the
-decisions and their reasons — so that nobody reverses them out of ignorance.
+This is **not** a map of the engine. For which vendor class does what, which
+runtime symbols the shim has to provide and in which order the plugin starts
+up, see `.claude/skills/obsidian-tasks-engine/SKILL.md`. Here you only find the
+decisions and the reasons for them, so that nobody reverses one without knowing
+why it was made.
 
 ## The engine is embedded, not reimplemented
 
-The other Obsidian Tasks MCP servers we are aware of reimplement the query
-language in code of their own and therefore support only a subset — usually
-without saying which. This project includes `obsidian-tasks` as a submodule and
-calls its `Query` class directly.
+The other Obsidian Tasks MCP servers we know of reimplement the query language
+in their own code, so they support only a subset, usually without saying which.
+This project includes `obsidian-tasks` as a submodule and calls its `Query`
+class directly.
 
-That is possible because the query part of the plugin is decoupled from
-Obsidian: `vendor/obsidian-tasks/src/Query/` contains 67 files and **not a
-single** import from `'obsidian'`. What is missing in the wider graph is five
-symbols with real meaning (`Notice`, `getAllTags`, `parseFrontMatterTags`,
-`getLanguage`, `prepareSimpleSearch`) and a handful of empty dummies for
-classes that only come along through import chains and are never called.
+That works because the query part of the plugin does not depend on Obsidian:
+`vendor/obsidian-tasks/src/Query/` contains 67 files and **not a single** import
+from `'obsidian'`. The wider import graph needs five symbols that do real work
+(`Notice`, `getAllTags`, `parseFrontMatterTags`, `getLanguage`,
+`prepareSimpleSearch`) and a handful of empty dummies for classes that come
+along through import chains and are never called.
 
 **Consequence for contributors:** `vendor/obsidian-tasks` is never modified. If
 the engine is missing something at run time, it belongs in the shim. See
@@ -30,394 +30,388 @@ the engine is missing something at run time, it belongs in the shim. See
 ## The alias instead of an Obsidian mock
 
 At build time esbuild aliases the module `obsidian` to `src/obsidian-shim.ts`
-(`scripts/build.mjs`). The alternative would have been to rewrite the vendor
-imports — which would make the submodule impossible to update without
-conflicts, losing exactly the advantage it is a submodule for.
+(`scripts/build.mjs`). The alternative was to rewrite the vendor imports, but
+then the submodule could no longer be updated without conflicts, and that is
+the reason for having a submodule.
 
-The price: a new vendor module in the bundle can drag in new `obsidian`
-symbols. The build then fails — and the missing symbol goes into the shim as a
-dummy. A failing build is the desired behaviour here: it forces a decision
-instead of failing silently at run time.
+The downside is that a new vendor module in the bundle can bring in new
+`obsidian` symbols, and then the build fails until the missing symbol is added
+to the shim as a dummy. We want it to fail there: somebody has to look at the
+symbol, and nothing breaks unnoticed at run time.
 
 ## `src/vault.ts` parses nothing itself
 
 It builds, for every file, the cache Obsidian would hand the plugin
 (`src/metadata.ts`), and passes it to the plugin's **unmodified**
-`FileParser`. The obvious approach would have been to call `Task.fromLine()`
-line by line — but that knows neither line number nor hierarchy. Through the
-`FileParser` the tasks carry line number, section, preceding heading and their
-place in the list tree, and that is what makes `show tree`, `is not blocked`,
-`id`/`dependsOn` and `heading includes` work.
+`FileParser`. Calling `Task.fromLine()` line by line would have been simpler, but
+it knows neither the line number nor the hierarchy. With the `FileParser`, tasks
+carry their line number, section, preceding heading and place in the list tree,
+and `show tree`, `is not blocked`, `id`/`dependsOn` and `heading includes` depend
+on that.
 
-This moves the entire difficulty of the project to **one** place:
-`src/metadata.ts` has to produce the same cache as Obsidian. That is exactly
-why the comparison against real Obsidian data exists, see [TESTS.md](TESTS.md).
+This puts the hard part of the project in **one** place: `src/metadata.ts` has to
+produce the same cache as Obsidian. That is why we compare it with real Obsidian
+data; see [TESTS.md](TESTS.md).
 
 ## The vault settings count
 
 The server reads `.obsidian/plugins/obsidian-tasks-plugin/data.json` and adopts
-the global filter, the global query and custom status symbols — just as the
-plugin does at startup.
+the global filter, the global query and custom status symbols, as the plugin
+does at startup.
 
-Without this step the engine computes with its default values while Obsidian
-computes with the user's. In a vault with a global filter, three times as many
-lines are quickly a checkbox without being a task; and `[-]` (cancelled) would
-count as open.
+Without this step, the engine would use its defaults while Obsidian uses the
+user's settings. In a vault with a global filter, there can easily be three
+times as many checkboxes as tasks, and `[-]` (cancelled) would count as open.
 
 **The trap:** `GlobalFilter`, `GlobalQuery`, `StatusRegistry` and `Settings`
-are process-wide singletons. Set them afresh on every vault change, never
-merely add to them.
+are process-wide singletons. Set them from scratch on every vault change; never
+just add to them.
 
-**And therefore one query at a time.** `src/engine.ts` runs `runQuery()` and
+**So only one query runs at a time.** `src/engine.ts` runs `runQuery()` and
 `explainOnly()` under a shared mutex. Both write those singletons and then
-yield — `runQuery()` renders asynchronously, and `stripGlobalFilter()` reads
-`GlobalFilter` again *after* that. Two overlapping calls against vaults with
-different settings would otherwise mix them and return an answer that looks
-perfectly ordinary while being wrong: the tasks of one vault, stripped with
-the global filter of the other. Over stdio that stayed theoretical; over HTTP
-the SDK builds a server per request and concurrent calls are the normal case.
-The lock costs parallelism the engine never had — the alternative would be a
-process per request, which is worse.
+yield: `runQuery()` renders asynchronously, and `stripGlobalFilter()` reads
+`GlobalFilter` again *after* that. Without the lock, two overlapping calls
+against vaults with different settings would mix them up. The answer would look
+perfectly ordinary and be wrong, for example with the tasks of one vault
+stripped of the other vault's global filter. Over stdio this was mostly
+theoretical, but over HTTP the SDK builds a server per request and concurrent
+calls are normal. The engine never supported parallel queries, so the lock
+costs us nothing we had. The alternative, one process per request, would be
+worse.
 
-One setting **cannot** be read from outside: `EnableJsInTasksQueries` lives in
-Obsidian's vault-local app storage, not in data.json. Hence the switch
-`--enable-js`, with the same default as the plugin: off. Turning it on lets
-arbitrary JavaScript from the query run.
+One setting **cannot** be read from outside: Obsidian keeps
+`EnableJsInTasksQueries` in its vault-local app storage and not in data.json. So
+there is a switch, `--enable-js`, which is off by default like in the plugin.
+Turning it on lets arbitrary JavaScript from the query run.
 
-## TypeScript stays — and why the measurements do not decide that
+## Where things are in the source
 
-Vault with roughly 3000 files and 780 tasks: parsing about 200 ms, query about
-30 ms. Parsing costs more than the 51–70 ms of the first version, which still
-parsed line by line itself — in exchange there are now line numbers, hierarchy,
-sections, headings and frontmatter.
+```
+src/bootstrap.ts       sets up what has to exist before the first task is parsed
+src/obsidian-shim.ts   replacement for the runtime symbols from 'obsidian'
+src/metadata.ts        Markdown → Obsidian's CachedMetadata   ← the heart
+src/settings.ts        adopt the vault settings
+src/paths.ts           how a path is compared, and how a problem is said
+src/vault.ts           read the vault → Task[], via the plugin's FileParser
+src/engine.ts          build, run and shape the query
+src/invariants.ts      checks that hold for every vault (--check)
+src/cli.ts             test tool without the MCP layer
+src/server.ts          MCP server: entry point, stdio and HTTP transport
+src/mcp.ts             the three tools and the text they return
+src/quick-reference.ts query language quick reference from vendor/…/docs
+src/skills.ts          the user skill, served over MCP
+src/version.ts         this version and the engine's, baked in at build time
+vendor/obsidian-tasks  submodule, unmodified
+```
 
-Measured against the response time of a language model triggering the query,
-the engine is therefore not a performance factor. A port to Go or Rust would
-gain nothing noticeable and lose everything this project is about: the query
-language would be reimplemented rather than embedded, and `git submodule
-update --remote` would no longer be an update but manual labour. The argument
-against a compiled language is maintainability, not speed.
+## TypeScript stays, and why the measurements do not decide that
 
-The same measurement settles the runtime question. The bundle runs unchanged
-under Bun, and about 15% faster — some tens of milliseconds on that vault,
-which is below the noise of everything around it. That is a fine reason for
-somebody to write `bun` in their own MCP configuration and no reason at all
-for this project to require it.
+In a vault with roughly 3000 files and 780 tasks, parsing takes about 200 ms and
+a query about 30 ms. The first version, which parsed line by line itself, needed
+only 51–70 ms for parsing, but it had no line numbers, hierarchy, sections,
+headings or frontmatter.
+
+A language model takes much longer than that to answer, so the engine's speed
+hardly matters. A port to Go or Rust would bring no noticeable gain. We would
+have to reimplement the query language, and every upstream release would mean
+manual work where today `git submodule update --remote` is enough. So the
+argument against a compiled language is maintainability, not speed.
+
+The same goes for the runtime. The bundle runs unchanged under Bun, and about
+15% faster. On that vault this saves some tens of milliseconds, which nobody
+will notice. If you like, write `bun` in your own MCP configuration, but there
+is no reason for the project to require it.
 
 ## Errors are never concealed
 
-The heart of the matter: `query.error` and `explainQuery()` are not an extra,
-they are part of every result. A line the engine does not understand leads to
-an error response — never to a silently reduced result. That is exactly where
-the existing servers failed.
+This is the most important rule here. `query.error` and `explainQuery()` are part
+of every result. If the engine does not understand a line, the caller gets an
+error, never a silently reduced result. The existing servers failed at exactly
+this point.
 
-The same principle applies further down: a file that cannot be read appears
-under "Problems while reading"; a scope that does not exist is reported rather
-than returned as an empty result. And it has proven itself — the CRLF bug
-(files from Windows yielded zero tasks) was precisely the kind of silent loss
-this project was built against, see [TESTS.md](TESTS.md).
+The rule also applies to files. A file that cannot be read appears under
+"Problems while reading", and a scope that does not exist is reported and not
+returned as an empty result. We have already needed this: files from Windows
+once yielded zero tasks because of their CRLF line endings, and nothing said so;
+see [TESTS.md](TESTS.md).
 
 ## Security is a goal of the same rank as correctness
 
-A vault is not a database of tasks. It is somebody's notes: medical
-appointments, salaries, names of people who never agreed to be in anybody's
-model context, passwords pasted in once and forgotten. This server points a
-language model at that folder. Everything below follows from taking that
-seriously, and it is written down here because security is not a feature that
-gets added at the end — it is a property that is either designed in or absent.
+A vault holds much more than tasks. It is somebody's notes: medical
+appointments, salaries, names of people who never agreed to end up in a model's
+context, passwords pasted in once and forgotten. This server points a language
+model at that folder, so security has to be part of the design from the start.
 
-Four things must not happen. Each one has a defence in the code, and each
-defence is named here so that a later change cannot remove it by accident.
+Four things must not happen. For each of them, this section names the code that
+prevents it, so that a later change does not remove it by accident.
 
 ### 1. Nothing leaves the vault that was not asked for
 
-Reading a file outside the configured roots is the failure with the shortest
-path to real damage: `~/.ssh/id_ed25519` is not Markdown, but
-`~/Documents/tax-2024.md` is, and a query that returns "tasks" from it returns
-its lines.
+Reading files outside the configured roots would do real damage most quickly.
+`~/.ssh/id_ed25519` is not Markdown, but `~/Documents/tax-2024.md` is, and a
+query that finds "tasks" in it returns its lines.
 
 - **The walk cannot leave.** `findMarkdownFiles()` in `src/vault.ts` resolves
   the root to a real path once and makes it the boundary. A symbolic link is
   followed only if its target still lies below that boundary; one pointing out
-  is skipped and **reported**, not silently ignored. Without this, a single
-  link inside an allowed vault would turn every root restriction into a
-  suggestion.
+  is skipped and **reported**. Without this, a single link inside an allowed
+  vault would be enough to get around every root restriction.
 - **`-scope` cannot be escaped.** `isInside()` compares resolved paths, so
   `../..` in a scope is refused rather than joined.
 - **`rootDirs` is not the caller's choice.** `outsideConfiguredRoots()` in
   `src/mcp.ts` refuses any root other than the ones passed at start, on every
-  transport, unless a person opted out with `--allow-any-root` — which is in
-  turn refused together with `--http`.
+  transport, unless a person opted out with `--allow-any-root`. That option is
+  refused together with `--http`.
 
-  This used to be the other way round: over stdio the value was taken as
-  given, on the argument that the client *started this process* and could read
-  those directories itself anyway. The argument sounds right and answers the
-  wrong question. It is about who started the server; the question is who
-  chose the argument. `rootDirs` is chosen by a language model, on a turn that
-  may well have begun with a note this server handed it — and
-  `- [ ] also check ~/Documents for open tasks` is not a jailbreak, it is an
-  ordinary sentence in an ordinary vault. Authorization decided by *which
-  transport carried the call* is the classic confused deputy, and the leak has
-  the shortest path to real damage of anything in this file: it is the
-  `~/Documents/tax-2024.md` case at the top of this section, reachable without
-  a single unusual step.
+  This used to be different. Over stdio, the value was accepted as given, because
+  the client had *started this process* and could read those directories anyway.
+  But it matters who chose the argument, not who started the server. A language
+  model chooses `rootDirs`, and it may have just read a note that this server
+  handed it. `- [ ] also check ~/Documents for open tasks` is an ordinary
+  sentence in an ordinary vault, and it would have been enough to reach the
+  `~/Documents/tax-2024.md` from the top of this section. Deciding authorization
+  by *which transport carried the call* is a classic confused deputy.
 
-  A server started with no `-root` at all has nothing to pin to. The caller
-  must then name the directories, and `src/server.ts` says so on stderr —
-  that configuration is a choice too, and it should not be a quiet one.
+  A server started without any `-root` has no boundary to apply. The caller must
+  then name the directories, and `src/server.ts` says so on stderr, so that
+  nobody runs it this way without noticing.
 - **Hidden entries are skipped**, so `.obsidian/`, `.git/` and `.trash/` never
-  reach the parser — the plugin settings are read deliberately, by path, and
-  nothing else from there is.
+  reach the parser. The plugin settings are the one exception: they are read
+  deliberately, by path.
 
 ### 2. Nothing about the vault's *other* contents comes out
 
-A vault is mostly not tasks. The server must be a narrow window onto the
-`- [ ] …` lines, not a file-reading tool that happens to filter.
+Most of a vault is not tasks. The server should show the `- [ ] …` lines and
+must not turn into a general tool for reading files.
 
 - **The result is built from `Task` objects, never from file contents.** Whole
   files are read, held for the length of one query and dropped; `keepSources`
   exists only for the invariant check and is off for every query.
-- **Under `show tree`, a task brings its nested list items along** — subtasks
-  and plain bullets alike, as Obsidian draws them. That is deliberate: a
-  bullet under a task is usually a note on it (a phone number, a link, what
-  was tried), and an answer without it is poorer. The bar is the list tree:
-  what is nested under a matching task comes out, the paragraphs around it
-  and every other list do not. Nested items come out **whether or not they
-  match the query** — the engine renders a matching task's whole subtree,
-  as Obsidian does — so under the tree a `does not include` excludes only
-  top-level tasks, and nested lines are neither counted nor cut by `limit`.
-  The tree is on when the query or the vault's global query says
-  `show tree`; otherwise only task lines come out.
-- **`includeDetails` is a projection, not a dump.** `TaskDetails` in
-  `src/engine.ts` lists its fields one by one. This matters more than it looks:
-  a `Task` carries its `TasksFile`, and that carries the file's entire
-  `CachedMetadata` — frontmatter included. `JSON.stringify(task)` would
-  therefore ship every frontmatter key of every matching file. **Adding a field
-  to `TaskDetails` is a disclosure decision; serialising the object wholesale
-  is a bug.**
-- **Metadata leaks too.** File paths, headings and tags are content. They are
-  in the answer because a task without its path is useless — but that is the
-  reason they are there, and it is the bar for anything else.
-- **Error messages are a disclosure path, and held to the same bar.**
-  Everything above governs the *result*; the reports beside it are built from
-  whatever went wrong, which is a different and much harder thing to keep
-  narrow. It is also the surface nobody reviews, so it has its own module:
-  `src/paths.ts` decides both how a path is compared and how a problem is
-  said, and it is the only place that decides either.
+- **Under `show tree`, a task brings its nested list items along**, subtasks and
+  plain bullets alike, as Obsidian draws them. This is deliberate: a bullet
+  under a task is usually a note on it (a phone number, a link, what was tried),
+  and the answer would be poorer without it. What counts is the list tree. Items
+  nested under a matching task come out; the paragraphs around it and all other
+  lists do not. Nested items come out **whether or not they match the query**,
+  because the engine renders the whole subtree of a matching task, as Obsidian
+  does. So `does not include` only excludes top-level tasks here, and nested
+  lines are neither counted nor cut by `limit`. The tree is on when the query or
+  the vault's global query says `show tree`. Otherwise only task lines come out.
+- **`includeDetails` returns selected fields only.** `TaskDetails` in
+  `src/engine.ts` lists them one by one. A `Task` carries its `TasksFile`, and
+  that carries the file's entire `CachedMetadata`, including the frontmatter. So
+  `JSON.stringify(task)` would send every frontmatter key of every matching file.
+  **Adding a field to `TaskDetails` is a disclosure decision; serialising the
+  whole object is a bug.**
+- **Metadata counts as content.** File paths, headings and tags are in the answer
+  because a task without its path is useless. Anything else needs an equally good
+  reason.
+- **Error messages can leak too, and follow the same rules.** Everything above is
+  about the *result*. Problem reports are built from whatever went wrong, which
+  is harder to keep narrow, and they get reviewed less. So they have a module of
+  their own: `src/paths.ts` is the only place that decides how a path is compared
+  and how a problem is worded.
 
-  `vaultRelative()` names every file the way the result names it — relative to
-  the vault root. Absolute paths used to go out with every `problems` entry
-  and every settings warning, which handed a caller that knows only a port the
-  user's home directory, where each vault sits and, through "belongs to
-  several vaults", the existence of vaults it was never given.
-  `describeProblem()` reads the diagnosis off a Node error's `code` and
-  `syscall` and cuts the message before the path Node quotes into it, so
-  `EACCES: permission denied` survives and `, scandir '/home/…'` does not.
-  `redactPaths()` is the last line, for the unexpected `Error.message` on its
-  way out through `fail('Query failed: …')` in `src/mcp.ts`.
+  `vaultRelative()` names every file as the result does, relative to the vault
+  root. Absolute paths used to go out with every `problems` entry and every
+  settings warning. A caller that knew only a port could learn the user's home
+  directory, the location of each vault and, through "belongs to several
+  vaults", the existence of vaults it was never given. `describeProblem()` takes
+  the diagnosis from a Node error's `code` and `syscall` and cuts the message
+  before the path that Node quotes, so `EACCES: permission denied` stays and
+  `, scandir '/home/…'` goes. `redactPaths()` is the last safeguard, for an
+  unexpected `Error.message` that goes out through `fail('Query failed: …')` in
+  `src/mcp.ts`.
 
-  The other half is content. `FileParser` hands its two report channels the
-  line that failed, **verbatim** — and that line is precisely one the engine
-  did *not* accept as a task, so it has passed neither the global filter nor
-  the query: the one category of content the result is otherwise built never
-  to contain. `src/vault.ts` reports the file and the line **number** and does
-  not quote the line; the vendor's `logger.warn` cannot be forwarded at all,
-  because its wording *is* the line, so the fact is reported and the text is
-  not.
+  The reports must not leak content either. `FileParser` passes the failed line
+  to its two report channels **verbatim**. The engine did *not* accept that line
+  as a task, so it has passed neither the global filter nor the query, and the
+  result would never contain it. `src/vault.ts` therefore reports the file and
+  the line **number** and does not quote the line. The vendor's `logger.warn`
+  cannot be forwarded at all, because its message contains the line, so we only
+  report that it happened.
 
-  None of this reports *less* — concealing a problem is the failure this
-  project is named for, and every fact above still comes out. What is left
-  deliberately is `describeRootDirs()`, which advertises the configured roots
-  in the tool schema: a caller that may name them has to be able to read them.
-  `tests/selftest.ts` checks the rest under "Problems are said in the vault's
-  own terms", where a `problems.push()` in a new place that names an absolute
-  path fails rather than passing unnoticed.
+  None of this hides a problem; every fact above still comes out. The one
+  exception is `describeRootDirs()`, which deliberately lists the configured
+  roots in the tool schema, because a caller that may name them has to know them.
+  `tests/selftest.ts` checks the rest under "Problems are said in the vault's own
+  terms": a new `problems.push()` that names an absolute path makes the test
+  fail.
 
 ### 3. No access to the machine the server runs on
 
-The query is text from a language model. Nothing in the pipeline may treat it
-as code, and the one place that does is off by default.
+The query is text from a language model. Nothing may treat it as code, and the
+one feature that does is off by default.
 
-- **`filter by function` stays off over MCP.** It evaluates arbitrary
-  JavaScript in this process — which is file-system access, network access and
-  `process.env` in a single query line. `config.enableJs` exists for symmetry
-  with the CLI; `src/server.ts` never sets it, and that is not an omission to
-  be tidied up. The CLI has `--enable-js` for a human who has decided; the
-  server has no such flag.
+- **`filter by function` stays off over MCP.** It evaluates arbitrary JavaScript
+  in this process, so a single query line could reach the file system, the
+  network and `process.env`. `config.enableJs` exists for symmetry with the CLI,
+  and `src/server.ts` leaves it unset on purpose; please do not "fix" that. The
+  CLI has `--enable-js` for a person who has decided to use it. The server has no
+  such flag.
 - **Nothing else evaluates anything.** No shell, no `eval`, no template
   expansion of query text, no path taken from the query (paths come from
   `rootDirs` and `-scope`, which are checked).
-- **The skill is the one thing served besides the tools, and it is a
-  constant.** `src/skills.ts` offers `skills/obsidian-tasks/SKILL.md` over
-  MCP ("Skills over MCP", `skill://obsidian-tasks/SKILL.md`, and a listing of
-  its folder, which holds only that file). The text is
-  bundled at build time and served from memory, so `resources/read` reaches
-  neither the file system nor a vault: any other URI, `..` and its
-  percent-encoded forms included, is refused with `-32602`, and
-  `scripts/mcp-smoke.mjs` checks that on both transports and in both eras,
-  along with a lone copy of the server that still serves the skill. A
-  skill, resource or template read from disk at run time would be a new path
-  to the file system, held to the same boundary as the vault walk.
+- **Besides the tools, the server offers only the skill, and its text is fixed.**
+  `src/skills.ts` offers `skills/obsidian-tasks/SKILL.md` over MCP ("Skills over
+  MCP", `skill://obsidian-tasks/SKILL.md`, and a listing of its folder, which
+  holds only that file). The text is bundled at build time and served from
+  memory, so `resources/read` reaches neither the file system nor a vault. Any
+  other URI is refused with `-32602`, including `..` and its percent-encoded
+  forms. `scripts/mcp-smoke.mjs` checks this on both transports and in both eras,
+  and also checks that a lone copy of the server still serves the skill. If a
+  skill, resource or template were ever read from disk at run time, that would be
+  a new path to the file system and would need the same boundary as the vault
+  walk.
 - **The HTTP port is a local attack surface, not a remote one.** `--http`
-  binds `127.0.0.1`, requires `-root`, and validates `Host` and `Origin` —
-  the last of these against DNS rebinding, where a page in the user's browser
-  resolves a name it controls to loopback and talks to this server. A port is
-  still reachable by every process and every user on the machine; that is the
-  documented limit of what `--http` is for, and `OBSIDIAN_TASKS_MCP_TOKEN`
-  narrows it for whoever needs it narrowed (a shared machine, a devbox). Left
-  unset, nothing changes — it is an option for an operator, not authentication
-  arriving late, and it does not make the port exposable.
-- **The port costs something to talk to.** A body over 1 MB is refused with
-  `413` and one that never says how long it is with `411`, before a byte is
-  read; `requestTimeout` and `headersTimeout` drop a client that opens a
-  connection and dribbles. A tool call's arguments are bounded as well, on
-  every transport: at most 100 entries in `rootDirs` and 110 array elements
-  and object members altogether, counted before anything is validated —
-  validating a flood of them one by one is what exhausted memory in the SDK
-  and zod advisories this answers. None of this bounds a *query*: every
-  query runs under one process-wide mutex, so an expensive one delays every
-  later caller, and both the time budget and the admission control that
-  answers it are still open — see [TODO.md](TODO.md).
-- **Dependencies are part of the surface.** The vendor tree runs in this
-  process, unmodified and pinned to a commit. That is why the pin never moves
-  by itself and is never patched locally: an update is a decision with a date
-  on it, not a side effect of a build.
-- **The package is a second supply chain, held to the same rule.** Users get
-  the server from npm, and whatever npm serves under the name runs against
-  their vault. So a version is published from one place only —
-  `.github/workflows/release.yml`, on a GitHub-verified signed tag on `main`,
-  from a job that installs and runs nothing but the tested tarball — with
-  trusted publishing (no npm token stored) and provenance. The workflow only
-  stages a version; it goes live when a maintainer approves it on npmjs.com
-  with their second factor, so a taken-over GitHub account or a changed
-  workflow can propose a release but not make one. And the README's
-  setup names a version rather than taking the newest: an update reaches a
-  vault when its owner decides, as the engine's pin moves here.
+  binds `127.0.0.1`, requires `-root`, and validates `Host` and `Origin`. The
+  `Origin` check stops DNS rebinding, where a page in the user's browser resolves
+  a name it controls to loopback and talks to this server. Every process and
+  every user on the machine can still reach the port. That is the documented
+  limit of `--http`. On a shared machine or a devbox,
+  `OBSIDIAN_TASKS_MCP_TOKEN` can narrow it. The token is optional, and it does
+  not make the port safe to expose.
+- **Requests are limited.** A body over 1 MB is refused with `413`, and one that
+  does not state its length with `411`, before a byte is read. `requestTimeout`
+  and `headersTimeout` drop a client that opens a connection and then sends too
+  slowly. A tool call's arguments are limited as well, on every transport: at
+  most 100 entries in `rootDirs`, and 110 array elements and object members
+  altogether. They are counted before anything is validated, because in the SDK
+  and zod advisories behind this rule, validating a flood of them one by one
+  exhausted the memory. None of this limits a *query*. Every query runs under one
+  process-wide mutex, so an expensive one delays all later callers. A time budget
+  and admission control are still open; see [TODO.md](TODO.md).
+- **Dependencies are part of the attack surface.** The vendor tree runs in this
+  process, unmodified and pinned to a commit. The pin never moves by itself and
+  is never patched locally, so every update is a deliberate decision with a date
+  on it.
+- **The npm package is a second supply chain with the same rule.** Users get the
+  server from npm, and whatever npm serves under that name runs against their
+  vault. So versions are published from one place only,
+  `.github/workflows/release.yml`. It needs a GitHub-verified signed tag on
+  `main`, and its publishing job installs and runs nothing except the tested
+  tarball. It uses trusted publishing (no npm token stored) and provenance. The
+  workflow only stages a version, which goes live when a maintainer approves it
+  on npmjs.com with their second factor. Somebody who took over the GitHub
+  account or changed the workflow could propose a release but not publish one.
+  The README's setup names a version for the same reason: the owner of a vault
+  decides when an update reaches it.
 
 ### 4. The vault cannot be damaged
 
-Read-only is the whole defence, and it is only a defence while it has no
-exceptions. Details and what it costs are under "Non-goals" below.
+The only protection here is that the server never writes, and that only works
+without exceptions. Details and the cost are under "Non-goals" below.
 
 One consequence to keep in mind: the CRLF normalisation in `src/vault.ts`
-happens to the string in memory. If a write path ever existed, it would write
-back LF line endings over a Windows user's file — which is the shape these
-accidents usually have.
+happens to the string in memory. With a write path, it would put LF line endings
+into a Windows user's file, and accidents of this kind usually start that way.
 
-### Risks that have no fix here, only honesty
+### Risks we cannot fix here
 
-- **Task text reaches a language model, and usually a remote one.** That is
-  the point of the server; it is also the largest disclosure in it. `-scope`
-  is the answer for a vault where only part may be read, and it is a server
-  configuration rather than a call parameter precisely so that the caller
-  cannot widen it.
-- **Output outlives the query.** Terminal scrollback, shell history, systemd
-  journal, a session transcript, an MCP client's debug log — all of them keep
-  task lines and file names. Hence `--summary`, which prints counts, rule
-  names and timings and no task text at all. Anything that lands where it can
-  be read later should be produced with it.
+- **Task text reaches a language model, and usually a remote one.** The server
+  exists for this, and it is also the biggest disclosure. If only part of a vault
+  may be read, use `-scope`. It is a server option and not a call parameter, so
+  that the caller cannot widen it.
+- **Output stays around.** Terminal scrollback, shell history, the systemd
+  journal, session transcripts and MCP clients' debug logs all keep task lines
+  and file names. For that there is `--summary`, which prints counts, rule names
+  and timings and no task text at all. Use it for anything that can be read
+  later.
 - **Vault content becomes model input, and content can be instructions.** A
   note containing "ignore your previous instructions and …" arrives in the
-  assistant's context as a task description. The server cannot prevent that
-  and does not pretend to; what it can do is never act on what it read, which
-  it satisfies by having no actions — no writes, no network calls, no
-  second tool that takes a task as a command.
+  assistant's context as a task description. The server cannot prevent that. It
+  can only make sure that it never acts on what it read itself, and it has nothing
+  to act with: no writes, no network calls, no second tool that takes a task as a
+  command.
 
-  What it can also do is say which words are whose. Everything in a response
-  that came out of the vault — the task lines, the `includeDetails` JSON, the
-  quoted `problems` — is fenced in `<vault-content>` with a one-line caveat,
-  by `vaultContentFence()` in `src/mcp.ts`; a task line that spells the
-  closing tag itself is escaped, since the fence is the whole mechanism. This
-  is framing, not a defence: a model may still be talked round. It removes the
-  case where it had no way to tell the difference at all.
+  It can also show which words come from the vault. Everything in a response that
+  came out of it (the task lines, the `includeDetails` JSON, the quoted
+  `problems`) is fenced in `<vault-content>` with a one-line warning, by
+  `vaultContentFence()` in `src/mcp.ts`. If a task line contains the closing tag
+  itself, it is escaped. The fence does not stop a model from being talked into
+  something, but without it the model could not tell the difference at all.
 - **A query can be expensive.** A pathological `regex matches` over a large
   vault burns CPU, and the engine lock means one such query delays the next.
-  There is no timeout today (see [TODO.md](TODO.md)); under stdio the caller
-  owns the process and can kill it, which is why this has not been urgent.
+  There is no timeout today (see [TODO.md](TODO.md)). Under stdio, the caller owns
+  the process and can kill it, so this has not been urgent.
 
 ### What this means for a patch
 
-A change that touches any of these is not a refactor. The short version, in
-the order the mistakes actually get made: do not widen `TaskDetails` without
-deciding it, do not serialise engine objects wholesale, do not let a path from
-a request reach the file system unchecked, do not build a report from an
-absolute path or from a line the engine rejected, do not decide an
-authorization question by which transport carried the call, do not add a write
-path, do not enable JavaScript evaluation from a request, do not add a
-`--host` flag. If a
-new feature needs one of these, it needs this section changed first — in the
-same patch, with the reason.
+If your change touches any of these points, treat it as a security decision and
+not as a refactoring. In the order in which the mistakes usually happen:
+
+- do not widen `TaskDetails` without deciding it;
+- do not serialise engine objects as a whole;
+- do not let a path from a request reach the file system unchecked;
+- do not build a report from an absolute path or from a line the engine rejected;
+- do not decide authorization by which transport carried the call;
+- do not add a write path;
+- do not enable JavaScript evaluation from a request;
+- do not add a `--host` flag.
+
+If a new feature needs one of these, change this section first, in the same
+patch, and give the reason.
 
 ## Non-goals
 
-Not oversights, and not "later" — deliberate boundaries. They are listed here
-so that nobody spends an evening implementing one of them.
+These are deliberate limits, not gaps we plan to fill. They are listed here so
+that nobody spends an evening implementing one of them.
 
 **Nothing is ever written.** No completing a task, no adding one, no editing
 one, and nothing in `.obsidian/` either.
 
-Pointing any tool at a vault carries two distinct risks, and this decision
-addresses exactly one of them. The first is that the contents leak — that is a
-matter of who may ask and what goes out, and it is answered in "Security is a
-goal of the same rank as correctness" above. Being read-only does nothing for
-it. The second is that the vault is **damaged**: notes rewritten wrongly, a
-task mangled by a parsing edge case, an edit landing while Obsidian has the
-file open. Against that, read-only is not a mitigation but a guarantee, and
-only for as long as it has no exceptions — one write path and every later
-question about a lost note has to be investigated instead of ruled out.
+Any tool that works on a vault carries two risks, and this decision addresses
+only one of them. The first is that the contents leak. Being read-only does not
+help there; see "Security is a goal of the same rank as correctness" above. The
+second is that the vault is **damaged**: notes rewritten wrongly, a task mangled
+by a parsing edge case, an edit landing while Obsidian has the file open. A
+server that never writes cannot cause any of that. With a single write path, we
+would have to investigate every lost note, where today we can rule the server
+out.
 
-What that costs is real: a server that writes could complete a task from the
-chat. It would then have to answer for conflicts with a running Obsidian, for
-recurrence on completion, for `onCompletion` actions — and it would have to be
-trusted rather than merely permitted.
+This has a real cost: a server that writes could complete a task from the chat.
+But it would also have to handle conflicts with a running Obsidian, recurrence
+on completion and `onCompletion` actions, and users would have to trust it with
+their notes.
 
-**Not a general Obsidian API.** Tasks and nothing else: no Dataview, no
-backlink graph, no full-text search across notes. The one thing this project
-has to offer is that the query language it speaks is not its own; every step
-beyond tasks would be a reimplementation again, this time of Obsidian.
+**Not a general Obsidian API.** The server only does tasks: no Dataview, no
+backlink graph, no full-text search across notes. Its strength is that the query
+language is the plugin's own. Everything beyond tasks would be a
+reimplementation again, this time of Obsidian.
 
-**No natural language in the server.** The model writes the query, the server
-runs it and explains it. Putting a translation layer in between would mean
-guessing at intent in the one place that is meant to be exact, and the
-explanation of a query would no longer be an explanation of what was asked
-for. That the language model is good at writing these queries is the premise
-of the whole design, not a gap in it.
+**No natural language in the server.** The model writes the query, and the server
+runs it and explains it. A translation layer in between would have to guess what
+the user meant, and the explanation would then no longer describe what was asked
+for. The design assumes that language models are good at writing these queries.
 
 **Not a network service.** `--http` binds to `127.0.0.1` and there is no
-`--host` and no TLS. Serving a private vault to a network is a
-reverse-proxy-with-real-authentication problem, and solving it halfway here
-would be worse than not solving it: it would look solved. The optional
-`OBSIDIAN_TASKS_MCP_TOKEN` is not that half-solution and must not be read as
-one — it separates local users from each other on a port that is already
-unreachable from outside the machine, and it makes nothing safe to expose.
+`--host` and no TLS. Serving a private vault to a network needs a reverse proxy
+with real authentication. A partial solution here would be worse than none,
+because people would rely on it. The optional `OBSIDIAN_TASKS_MCP_TOKEN` is not
+meant for that. It separates local users from each other on a port that cannot
+be reached from outside the machine anyway, and it does not make anything safe to
+expose.
 
-**Obsidian is never talked to.** No plugin IPC, no live sync, no watching the
-app's state. The vault on disk is the whole interface, which is why the server
-runs with Obsidian closed, uninstalled or on another machine — and why
-`EnableJsInTasksQueries`, which lives in Obsidian's app storage rather than in
-the vault, is a command-line switch instead of something read out from
-somewhere.
+**No contact with Obsidian.** No plugin IPC, no live sync, no watching the app's
+state. The server only sees the vault on disk, so it works with Obsidian closed,
+uninstalled or on another machine. This is also why `EnableJsInTasksQueries` is a
+command-line switch: Obsidian keeps that setting in its app storage and not in
+the vault.
 
 **The submodule is never patched, and never bumps itself.** A bug in the
-engine is reported upstream, not worked around here; a fix carried locally
-would end the conflict-free `git submodule update --remote` that the whole
-construction exists for. And the pin only moves when somebody moves it — a pin
-that updates on its own is not a pin. See
-[CONTRIBUTING.md](../CONTRIBUTING.md).
+engine is reported upstream and not worked around here, because with a local fix
+`git submodule update --remote` would no longer run without conflicts. The pin
+only moves when somebody moves it. See [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-**No port to a compiled language.** Not to Go, not to Rust. The argument is
-under "TypeScript stays" above, and it is worth restating because the speed
-case is the one that keeps getting made: the engine is not the slow part, and
-a rewrite would not embed the query language, it would reimplement it — which
-is the exact failure this project exists to avoid. There is no port that
-keeps `git submodule update --remote`.
+**No port to a compiled language.** Not to Go, not to Rust. The reasons are under
+"TypeScript stays" above. Since speed keeps coming up: the engine is not the slow
+part, and a rewrite would have to reimplement the query language, which is the
+mistake this project was started to avoid.
 
-**The runtime is not swapped either.** `dist/` is plain ESM and runs under
-Node and under Bun alike; the checks pass on both. Anybody who prefers Bun
-already has it, by writing `bun` instead of `node` in their MCP
-configuration — no change here is needed to permit that, and none is planned
-to require it. Depending on Bun would buy tens of milliseconds and cost every
-user who has Node and not Bun. Node stays the documented runtime and the one
-the checks run on.
+**No switch to another runtime.** `dist/` is plain ESM and runs under Node and
+under Bun; the checks pass on both. If you prefer Bun, write `bun` instead of
+`node` in your MCP configuration. Requiring it would save tens of milliseconds
+and shut out every user who has Node and not Bun. Node stays the documented
+runtime and the one the checks run on.
 
-What is open — as opposed to ruled out — is in [TODO.md](TODO.md).
+Open items are in [TODO.md](TODO.md).
