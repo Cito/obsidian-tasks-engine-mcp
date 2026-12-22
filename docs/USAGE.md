@@ -99,26 +99,26 @@ example `path includes Projects/`.
 
 ### Two tasks with the same text
 
-The note name matters most when the task text alone is ambiguous. Say you edit
-videos, and two of your notes contain the same task. In `Wedding.md`, it has to
-wait for the music:
+The note name matters most when the task text alone is ambiguous. Say you are
+planning two trips, and both notes contain the same task. In `India.md`, it has
+to wait for the visa:
 
 ```markdown
-- [ ] License the music 🆔 music
-- [ ] Send the cut ⛔ music
+- [ ] Apply for the visa 🆔 visa
+- [ ] Book the flights ⛔ visa
 ```
 
-In `Interview.md`, nothing is in the way:
+In `Portugal.md`, nothing is in the way:
 
 ```markdown
-- [ ] Send the cut
+- [ ] Book the flights
 ```
 
-> **You:** Which cut can I send today?
+> **You:** Which flights can I book now?
 
 ```
 not done
-description includes send the cut
+description includes flights
 is not blocked
 ```
 
@@ -128,13 +128,13 @@ The result (abridged):
 ## Matches: 1 of 3 tasks
 
 <vault-content>
-- [ ] Send the cut (Interview)
+- [ ] Book the flights (Portugal)
 </vault-content>
 ```
 
-`is not blocked` leaves out the wedding, and `(Interview)` tells the assistant
-which of the two cuts is ready. Without it, the answer could only be "Send the
-cut".
+`is not blocked` leaves out India, and `(Portugal)` tells the assistant which
+trip the task belongs to. Without it, the answer could only be "Book the
+flights".
 
 ## Long results
 
