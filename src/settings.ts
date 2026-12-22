@@ -142,7 +142,13 @@ export function applyVaultSettings(rootDirs: string[], options: EngineOptions = 
     try {
         updateSettings(JSON.parse(readFileSync(found[0].file, 'utf8')));
     } catch (error) {
-        warnings.push(`${settingsFile} is not readable (${describeProblem(error, rootDirs)}). Defaults apply.`);
+        // Node quotes a piece of the file in the message of a JSON error.
+        // Where it is broken is worth saying, what it contains is not.
+        const problem =
+            error instanceof SyntaxError
+                ? ['not valid JSON', /line \d+ column \d+/.exec(error.message)?.[0]].filter(Boolean).join(', ')
+                : describeProblem(error, rootDirs);
+        warnings.push(`${settingsFile} is not readable (${problem}). Defaults apply.`);
         return { settingsFile: null, ...currentValues(), warnings };
     }
 

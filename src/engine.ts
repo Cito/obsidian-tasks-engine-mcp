@@ -25,10 +25,11 @@ import { TasksFile } from '../vendor/obsidian-tasks/src/Scripting/TasksFile';
 import { MarkdownQueryResultsRenderer } from '../vendor/obsidian-tasks/src/Renderer/MarkdownQueryResultsRenderer';
 import { State } from '../vendor/obsidian-tasks/src/Obsidian/Cache';
 import { GroupDisplayHeading } from '../vendor/obsidian-tasks/src/Query/Group/GroupDisplayHeading';
+import type { ListItem } from '../vendor/obsidian-tasks/src/Task/ListItem';
 import type { Task } from '../vendor/obsidian-tasks/src/Task/Task';
 
 import { applyVaultSettings, type AppliedSettings, type EngineOptions } from './settings';
-import { readVault } from './vault';
+import { noteName, readVault } from './vault';
 
 export interface QueryReport {
     /** The lines the engine did not understand — `null` if it understood all. */
@@ -107,12 +108,58 @@ export interface QueryOutcome extends QueryReport {
 const noQueryFile = new TasksFile('');
 
 /**
+ * The same, for reading the query: anything it asks about its own note is an
+ * error.
+ *
+ * `{{query.file.folder}}` and the presets `this_file`, `this_folder` and
+ * `this_root` stand for the note the query is written in. With an empty path
+ * they turn into filters that match every task — a filter silently dropped,
+ * and the explanation would even show it as understood.
+ *
+ * Only for building and explaining: at run time the engine reads the path
+ * itself, for its log.
+ */
+class UnknownQueryFile extends TasksFile {
+    private refuse(): never {
+        throw new Error(
+            '`query.file` is the note a query is written in, and this query is not in a note. ' +
+                'Name the note or folder instead, for example `path includes Projects/`. ' +
+                "If the line is from the vault's global query, add `ignore global query`.",
+        );
+    }
+    override get path(): string {
+        return this.refuse();
+    }
+    override get tags(): string[] {
+        return this.refuse();
+    }
+    override get outlinks(): never {
+        return this.refuse();
+    }
+    override get outlinksInProperties(): never {
+        return this.refuse();
+    }
+    override get outlinksInBody(): never {
+        return this.refuse();
+    }
+    // The engine itself looks for the `TQ_…` properties (Query File Defaults).
+    override hasProperty(key: string): boolean {
+        return key.startsWith('TQ_') ? false : this.refuse();
+    }
+    override property(key: string): unknown {
+        return key.startsWith('TQ_') ? null : this.refuse();
+    }
+}
+
+const unknownQueryFile = new UnknownQueryFile('');
+
+/**
  * One run at a time, for the whole process.
  *
  * `applyVaultSettings()` rewrites process-wide singletons (`GlobalFilter`,
  * `GlobalQuery`, `StatusRegistry`, `Settings`), and both functions below yield
- * after that — `runQuery` at `renderMarkdown()`, with `stripGlobalFilter()`
- * still to read `GlobalFilter` afterwards. Two overlapping calls against
+ * after that — `runQuery` in `renderMarkdown()`, which reads `GlobalFilter` for
+ * every task. Two overlapping calls against
  * vaults with different settings would therefore mix them and return a
  * plausible, wrong answer.
  *
@@ -210,7 +257,7 @@ async function runQueryExclusive(
         result = query.applyQueryToTasks(vault.tasks);
     }
 
-    const markdown = stripGlobalFilter(await renderMarkdown(source, query, result));
+    const markdown = await renderMarkdown(source, query, result, vault.noteNames);
 
     return {
         ...base,
@@ -227,6 +274,8 @@ async function runQueryExclusive(
 
 /** Exactly the path QueryRenderer takes — global query included. */
 function buildQuery(source: string): Query {
+    const checked = getQueryForQueryRenderer(source, GlobalQuery.getInstance(), unknownQueryFile);
+    if (checked.error !== undefined) return checked;
     return getQueryForQueryRenderer(source, GlobalQuery.getInstance(), noQueryFile);
 }
 
@@ -245,7 +294,7 @@ function withLimit(source: string, limit: number): string {
 
 /** Also explains the global filter and the global query. */
 function explain(source: string): string {
-    return explainResults(source, GlobalFilter.getInstance(), GlobalQuery.getInstance(), noQueryFile);
+    return explainResults(source, GlobalFilter.getInstance(), GlobalQuery.getInstance(), unknownQueryFile);
 }
 
 /**
@@ -253,8 +302,13 @@ function explain(source: string): string {
  * `show tree` would have no effect with it. The plugin's renderer can, and it
  * is free of Obsidian dependencies.
  */
-async function renderMarkdown(source: string, query: Query, result: QueryResult): Promise<string> {
-    const renderer = new HeadingsAsDisplayed(source, noQueryFile, query);
+async function renderMarkdown(
+    source: string,
+    query: Query,
+    result: QueryResult,
+    noteNames: ReadonlyMap<string, number>,
+): Promise<string> {
+    const renderer = new AsDisplayed(source, query, noteNames);
     await renderer.renderQuery(State.Warm, result);
     return renderer.markdown;
 }
@@ -274,7 +328,49 @@ export function withoutSortKey(groupName: string): string {
     return groupName.replace(/^%%.*?%%\s*/, '');
 }
 
-class HeadingsAsDisplayed extends MarkdownQueryResultsRenderer {
+/**
+ * The plugin's Markdown renderer serves its "copy results" button. Where it
+ * writes something other than what Obsidian shows for the block, this follows
+ * what Obsidian shows:
+ *
+ * - group headings without their sort key (`withoutSortKey()`);
+ * - no global filter, if the vault hides it (`removeGlobalFilter`). That these
+ *   are tasks is clear from the answer; a `#task` on every line is only noise.
+ *   The plugin's own method removes it, so a nested tag such as `#task/subitem`
+ *   stays;
+ * - behind each task the note and heading it is in, `(Note > Heading)`, unless
+ *   the query says `hide backlink` or `hide nested backlink`. Without it, the
+ *   reader could not tell where a task is. `short mode` shows Obsidian's reader
+ *   an icon with this text as its tooltip; here the text is written out.
+ */
+class AsDisplayed extends MarkdownQueryResultsRenderer {
+    constructor(
+        source: string,
+        query: Query,
+        private readonly noteNames: ReadonlyMap<string, number>,
+    ) {
+        super(source, noQueryFile, query);
+    }
+
+    // The renderer builds a line from `toString()` or `description` and offers
+    // no way in between, so it gets the item with just that one replaced.
+    protected override addTask(task: Task, taskIndex: number): Promise<void> {
+        const text = withoutGlobalFilter(task.toString()) + this.backlink(task);
+        return super.addTask(Object.create(task, { toString: { value: () => text } }) as Task, taskIndex);
+    }
+
+    protected override addListItem(listItem: ListItem, listItemIndex: number): Promise<void> {
+        const description = withoutGlobalFilter(listItem.description);
+        return super.addListItem(Object.create(listItem, { description: { value: description } }) as ListItem, listItemIndex);
+    }
+
+    private backlink(task: Task): string {
+        const { hideBacklinks, hideNestedBacklinks } = this.query.queryLayoutOptions;
+        if (hideBacklinks || (hideNestedBacklinks && this.nestingLevel > 0)) return '';
+        const isFilenameUnique = (this.noteNames.get(noteName(task.path)) ?? 0) < 2;
+        return ` (${task.getLinkText({ isFilenameUnique }) ?? ''})`;
+    }
+
     protected override addGroupHeading(group: GroupDisplayHeading, groupTaskCountText: string): Promise<void> {
         return super.addGroupHeading(
             new GroupDisplayHeading(group.nestingLevel, withoutSortKey(group.displayName), group.property),
@@ -283,28 +379,8 @@ class HeadingsAsDisplayed extends MarkdownQueryResultsRenderer {
     }
 }
 
-/**
- * Removes the global filter from the task lines if the vault is configured
- * that way (`removeGlobalFilter`) — just as Obsidian displays it. That these
- * are tasks is already clear from the answer; a `#task` on every line is only
- * noise.
- *
- * Removal goes through the plugin's `removeAsWordFromDependingOnSettings()`,
- * so that nested tags such as `#task/subitem` stay untouched. It is applied
- * only to the part after the list marker: the method trims, and the leading
- * spaces are what carry the nesting in the tree.
- */
-function stripGlobalFilter(markdown: string): string {
-    const filter = GlobalFilter.getInstance();
-    if (filter.isEmpty() || !filter.getRemoveGlobalFilter()) return markdown;
-
-    return markdown
-        .split('\n')
-        .map((line) => {
-            const parts = /^(\s*- (?:\[.\] )?)(.*)$/.exec(line);
-            return parts ? parts[1] + filter.removeAsWordFromDependingOnSettings(parts[2]) : line;
-        })
-        .join('\n');
+function withoutGlobalFilter(text: string): string {
+    return GlobalFilter.getInstance().removeAsWordFromDependingOnSettings(text);
 }
 
 function describeTask(task: Task): TaskDetails {

@@ -74,7 +74,13 @@ export interface CachedMetadata {
 const LIST_ITEM = /^([\s\t>]*)([-*+]|[0-9]+[.)])(?:[ \t]+(.*))?$/u;
 const CHECKBOX = /^\[(.)\]([ \t]|$)/u;
 const HEADING = /^(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$/;
-const FENCE = /^[ \t]{0,3}(`{3,}|~{3,})(.*)$/;
+/**
+ * The start of a fenced code block, after indentation and quote markers. The
+ * text after backticks must not contain another backtick: a line such as
+ * ```` ```code``` ```` is inline code, and taking it for a fence would swallow
+ * every task below it.
+ */
+const FENCE = /^(`{3,}(?!.*`)|~{3,})/;
 const FRONTMATTER_DELIMITER = /^---[ \t]*$/;
 /** Obsidian comment `%%` and HTML comment, each as a block of its own. */
 const COMMENT_OPEN = /^[ \t]*(%%|<!--)/;
@@ -135,19 +141,31 @@ export function parseFileMetadata(content: string): CachedMetadata {
             continue;
         }
 
-        const fence = FENCE.exec(line);
-        if (fence) {
-            const marker = fence[1][0];
-            const length = fence[1].length;
-            let end = index + 1;
-            while (end < lines.length) {
-                const closing = FENCE.exec(lines[end]);
-                if (closing && closing[1][0] === marker && closing[1].length >= length && closing[2].trim() === '') {
-                    break;
-                }
-                end++;
+        if (opensFence(line)) {
+            const { quote, base } = splitLine(line);
+            const end = endOfFence(lines, index, quote, base);
+            sections.push({ position: span(index, end), type: quote > 0 ? 'blockquote' : 'code' });
+            index = end + 1;
+            continue;
+        }
+
+        // Both checked in Obsidian on 2026-12-22: a `- [ ]` in a formula or in
+        // indented code is not a task there.
+        const mathEnd = endOfMath(lines, index);
+        if (mathEnd !== undefined) {
+            sections.push({ position: span(index, mathEnd), type: 'math' });
+            index = mathEnd + 1;
+            continue;
+        }
+        // Right below a paragraph an indented line is no code block; what
+        // Obsidian makes of a list item there has not been checked.
+        const belowParagraph = index > 0 && lines[index - 1].trim() !== '' && sections.at(-1)?.type === 'paragraph';
+        if (isIndentedCode(line) && !belowParagraph) {
+            let end = index;
+            for (let next = index + 1; next < lines.length; next++) {
+                if (isIndentedCode(lines[next])) end = next;
+                else if (lines[next].trim() !== '') break;
             }
-            end = Math.min(end, lines.length - 1);
             sections.push({ position: span(index, end), type: 'code' });
             index = end + 1;
             continue;
@@ -203,7 +221,8 @@ export function parseFileMetadata(content: string): CachedMetadata {
             end + 1 < lines.length &&
             lines[end + 1].trim() !== '' &&
             !HEADING.test(lines[end + 1]) &&
-            !FENCE.test(lines[end + 1]) &&
+            !opensFence(lines[end + 1]) &&
+            endOfMath(lines, end + 1) === undefined &&
             !LIST_ITEM.test(lines[end + 1]) &&
             !COMMENT_OPEN.test(lines[end + 1])
         ) {
@@ -225,6 +244,92 @@ export function parseFileMetadata(content: string): CachedMetadata {
         links,
         ...(frontmatter !== undefined ? { frontmatter, frontmatterPosition, frontmatterLinks } : {}),
     };
+}
+
+/** A line taken apart into its quote markers, its indentation and the rest. */
+interface LineParts {
+    /** How many `>` it starts with. */
+    quote: number;
+    /** Columns up to the text, quote markers included — comparable to `contentCol`. */
+    indent: number;
+    /** The column its indentation is measured from: 0, or right after the last `> `. */
+    base: number;
+    text: string;
+}
+
+/** Reads at most `maxQuote` quote markers; a further `>` belongs to the text. */
+function splitLine(line: string, maxQuote = Infinity): LineParts {
+    let quote = 0;
+    let base = 0;
+    let end = 0;
+    for (; end < line.length; end++) {
+        if (line[end] === '>') {
+            if (quote === maxQuote) break;
+            quote++;
+            base = indentWidth(line.slice(0, end + 1)) + 1;
+        } else if (line[end] !== ' ' && line[end] !== '\t') {
+            break;
+        }
+    }
+    return { quote, indent: indentWidth(line.slice(0, end)), base, text: line.slice(end) };
+}
+
+/** Does a code block start here, outside any list item? */
+function opensFence(line: string): boolean {
+    const { indent, base, text } = splitLine(line);
+    return FENCE.test(text) && indent - base < 4;
+}
+
+/** Four columns or more, outside any list or quote: code without a fence. */
+function isIndentedCode(line: string): boolean {
+    const { quote, indent, text } = splitLine(line);
+    return quote === 0 && indent >= 4 && text !== '';
+}
+
+/**
+ * The last line of the formula (`$$ … $$` over several lines) that starts at
+ * `start`, or `undefined` if none does. One that is never closed does not
+ * count: it would hide every task below it.
+ */
+function endOfMath(lines: string[], start: number): number | undefined {
+    const opening = /^ {0,3}\$\$(.*)$/.exec(lines[start]);
+    if (!opening || opening[1].includes('$$')) return undefined;
+    const end = lines.findIndex((line, index) => index > start && line.includes('$$'));
+    return end === -1 ? undefined : end;
+}
+
+/**
+ * The last line of the code block that starts at `start`.
+ *
+ * `quote` and `column` describe what the block is in: how many quote markers
+ * deep, and the column where the content of its list item begins (or the
+ * quote's, or 0). The block ends with its closing fence — or, if there is none,
+ * where that quote or list item ends, and otherwise with the file.
+ */
+function endOfFence(lines: string[], start: number, quote: number, column: number): number {
+    const opening = FENCE.exec(openingText(lines[start], quote));
+    const marker = opening ? opening[1] : '```';
+    for (let index = start + 1; index < lines.length; index++) {
+        const line = splitLine(lines[index], quote);
+        if (line.quote < quote) return index - 1;
+        if (quote === 0 && line.text.trim() !== '' && line.indent < column) return index - 1;
+        const closing = /^(`{3,}|~{3,})[ \t]*$/.exec(line.text);
+        if (
+            closing &&
+            closing[1][0] === marker[0] &&
+            closing[1].length >= marker.length &&
+            line.indent - column < 4
+        ) {
+            return index;
+        }
+    }
+    return lines.length - 1;
+}
+
+/** The text of an opening line; the fence may follow a list marker (`- ```js`). */
+function openingText(line: string, quote: number): string {
+    const { text } = splitLine(line, quote);
+    return FENCE.test(text) ? text : text.replace(/^(?:(?:[-*+]|[0-9]+[.)])[ \t]+)+/, '');
 }
 
 /**
@@ -258,23 +363,50 @@ function readListBlock(
     let index = start;
     let lastItemLine = start;
 
+    /** The innermost list item whose content a line with these parts is in. */
+    const itemAround = ({ quote, indent }: LineParts) =>
+        stack.filter((item) => item.quote === quote && item.contentCol <= indent).at(-1);
+    // Inside a quote an empty line is `>`, and a line belongs to an item if it
+    // is indented as far as its content. `/^[ \t]/` cannot tell there.
+    const isBlank = (line: string) => {
+        const { quote, text } = splitLine(line);
+        return text === '' && (quote === 0 || quote === stack.at(-1)?.quote);
+    };
+    const continuesItem = (line: string) => {
+        const parts = splitLine(line);
+        return /^[ \t]/.test(line) || (parts.quote > 0 && itemAround(parts) !== undefined);
+    };
+
     while (index < lines.length) {
         const line = lines[index];
 
-        if (line.trim() === '') {
+        if (isBlank(line)) {
             // A blank line only ends the block if nothing list-like follows.
             let next = index;
-            while (next < lines.length && lines[next].trim() === '') next++;
+            while (next < lines.length && isBlank(lines[next])) next++;
             if (next >= lines.length) break;
-            if (!LIST_ITEM.test(lines[next]) && !/^[ \t]/.test(lines[next])) break;
+            if (!LIST_ITEM.test(lines[next]) && !continuesItem(lines[next])) break;
             index = next;
             continue;
         }
 
         const match = LIST_ITEM.exec(line);
         if (!match) {
+            const parts = splitLine(line);
+            if (FENCE.test(parts.text)) {
+                // A code block inside the item: what looks like a list item in
+                // there is an example, not a task.
+                const item = itemAround(parts);
+                if (item && parts.indent - item.contentCol < 4) {
+                    index = endOfFence(lines, index, item.quote, item.contentCol) + 1;
+                    continue;
+                }
+                // Not indented far enough for the item: a block of its own,
+                // which ends the list.
+                if (opensFence(line)) break;
+            }
             // An indented continuation line still belongs to the list item.
-            if (/^[ \t]/.test(line)) {
+            if (continuesItem(line)) {
                 collectTags(line, index, at, tags);
                 collectLinks(line, index, at, links);
                 index++;
@@ -347,7 +479,8 @@ function readListBlock(
         collectTags(line, index, at, tags);
         collectLinks(line, index, at, links);
         lastItemLine = index;
-        index++;
+        // `- ```js`: the item's own line opens the code block.
+        index = !checkbox && FENCE.test(rest) ? endOfFence(lines, index, quote, contentCol) + 1 : index + 1;
     }
 
     sections.push({ position: span(start, lastItemLine), type: 'list' });

@@ -69,8 +69,8 @@ just add to them.
 
 **So only one query runs at a time.** `src/engine.ts` runs `runQuery()` and
 `explainOnly()` under a shared mutex. Both write those singletons and then
-yield: `runQuery()` renders asynchronously, and `stripGlobalFilter()` reads
-`GlobalFilter` again *after* that. Without the lock, two overlapping calls
+yield: `runQuery()` renders asynchronously and reads `GlobalFilter` for every
+task it writes. Without the lock, two overlapping calls
 against vaults with different settings would mix them up. The answer would look
 perfectly ordinary and be wrong, for example with the tasks of one vault
 stripped of the other vault's global filter. Over stdio this was mostly
@@ -134,6 +134,11 @@ The rule also applies to files. A file that cannot be read appears under
 returned as an empty result. We have already needed this: files from Windows
 once yielded zero tasks because of their CRLF line endings, and nothing said so;
 see [TESTS.md](TESTS.md).
+
+One more filter could be dropped silently: `{{query.file.folder}}` and presets
+such as `this_folder` stand for the note the query is written in. Here a query is
+not in a note, and with an empty path such a line would match every task. So
+`src/engine.ts` turns it into an error.
 
 ## A long result is bounded, and says so
 

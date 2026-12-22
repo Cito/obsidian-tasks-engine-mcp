@@ -28,6 +28,11 @@ export interface ReadVaultResult {
     /** Files that could not be read or parsed. */
     problems: string[];
     /**
+     * How many notes have this name (without `.md`), over everything read. As
+     * in Obsidian, a name that is not unique is shown with its path.
+     */
+    noteNames: Map<string, number>;
+    /**
      * Vault-relative path -> file contents, only with `keepSources`.
      *
      * Besides the tasks, the invariant check needs the lines they came from.
@@ -106,7 +111,12 @@ function scopeStaysInside(start: string, vaultRoot: string, real: RealPath): boo
     }
 }
 
-export function findMarkdownFiles(root: string, vaultRoot: string = root, real: RealPath = realPathFor(root)): WalkResult {
+export function findMarkdownFiles(
+    root: string,
+    vaultRoot: string = root,
+    real: RealPath = realPathFor(root),
+    alreadyRead: Set<string> = new Set(),
+): WalkResult {
     const files: string[] = [];
     const problems: string[] = [];
     let boundary: string;
@@ -118,7 +128,12 @@ export function findMarkdownFiles(root: string, vaultRoot: string = root, real: 
         const where = vaultRelative(root, vaultRoot);
         return { files, problems: [`${where}: ${describeProblem(error)} — this directory was skipped.`] };
     }
-    walk(root, { boundary, real, vaultRoot, realVaultRoot, visited: new Set([boundary]), files, problems });
+    // A vault named twice, or together with one of its folders: its tasks are in
+    // the result already, so nothing is missing and there is nothing to report.
+    if (alreadyRead.has(boundary)) return { files, problems };
+    const visited = new Set([boundary]);
+    walk(root, { boundary, real, vaultRoot, realVaultRoot, visited, alreadyRead, files, problems });
+    for (const directory of visited) alreadyRead.add(directory);
     return { files, problems };
 }
 
@@ -134,12 +149,14 @@ interface Walk {
     realVaultRoot: string;
     /** Real paths already read, against links that loop. */
     visited: Set<string>;
+    /** Real paths read for an earlier root of the same query. */
+    alreadyRead: ReadonlySet<string>;
     files: string[];
     problems: string[];
 }
 
 function walk(dir: string, state: Walk): void {
-    const { boundary, real: realPath, vaultRoot, realVaultRoot, visited, files, problems } = state;
+    const { boundary, real: realPath, vaultRoot, realVaultRoot, visited, alreadyRead, files, problems } = state;
     const report = (path: string, what: string) => problems.push(`${vaultRelative(path, vaultRoot)}: ${what}`);
 
     let entries: Dirent[];
@@ -193,6 +210,7 @@ function walk(dir: string, state: Walk): void {
                 report(path, `${describeProblem(error)} — this directory was skipped.`);
                 continue;
             }
+            if (alreadyRead.has(real)) continue;
             if (visited.has(real)) {
                 // Two links to the same directory would read every task in it
                 // twice; a link to an ancestor would never end at all.
@@ -228,6 +246,8 @@ export function readVault(
     const tasks: Task[] = [];
     const problems: string[] = [];
     const sources = options.keepSources ? new Map<string, string>() : undefined;
+    const noteNames = new Map<string, number>();
+    const alreadyRead = new Set<string>();
     let fileCount = 0;
     const parseError = reportParseError(problems);
 
@@ -255,7 +275,7 @@ export function readVault(
             problems.push(`${vaultRelative(start, vaultRoot)}: ${what} — ${skipped}.`);
             continue;
         }
-        const walked = findMarkdownFiles(start, vaultRoot, real);
+        const walked = findMarkdownFiles(start, vaultRoot, real, alreadyRead);
         problems.push(...walked.problems);
         for (const file of walked.files) {
             fileCount++;
@@ -267,8 +287,9 @@ export function readVault(
             // (checked in Obsidian 2026-12-21). Without this the server did
             // not — a silently different result.
             const path = vaultRelative(file, vaultRoot).normalize('NFC');
+            noteNames.set(noteName(path), (noteNames.get(noteName(path)) ?? 0) + 1);
             try {
-                const content = normalizeLineEndings(readFileSync(file, 'utf8'));
+                const content = normalizeText(readFileSync(file, 'utf8'));
                 const cachedMetadata = parseFileMetadata(content);
                 const tasksFile = new TasksFile(path, cachedMetadata);
                 sources?.set(path, content);
@@ -287,11 +308,16 @@ export function readVault(
         }
     }
 
-    return { tasks, fileCount, millis: Date.now() - started, problems, sources };
+    return { tasks, fileCount, millis: Date.now() - started, problems, noteNames, sources };
+}
+
+/** The name of a note as Obsidian shows it: no folder, no `.md`. */
+export function noteName(path: string): string {
+    return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/, '');
 }
 
 /**
- * CRLF -> LF, once while reading.
+ * CRLF -> LF, and no byte order mark, once while reading.
  *
  * Obsidian vaults from Windows have carriage-return line endings. Without this
  * step the line analysis in `src/metadata.ts` recognises neither headings nor
@@ -304,11 +330,16 @@ export function readVault(
  * a trailing carriage return — and thus filters that fail for no visible
  * reason.
  *
- * Nothing is ever written, so this has no consequences: the files on disk keep
- * their line endings.
+ * The byte order mark is an invisible character some Windows editors put at the
+ * start of a file. With it the first line is not `---`, so the note would lose
+ * its frontmatter and with it its tags, again without a word.
+ *
+ * Nothing is ever written, so this has no consequences: the files on disk stay
+ * as they are.
  */
-function normalizeLineEndings(content: string): string {
-    return content.includes('\r') ? content.replace(/\r\n?/g, '\n') : content;
+function normalizeText(content: string): string {
+    const text = content.startsWith('\uFEFF') ? content.slice(1) : content;
+    return text.includes('\r') ? text.replace(/\r\n?/g, '\n') : text;
 }
 
 /**

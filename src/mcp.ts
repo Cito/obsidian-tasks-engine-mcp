@@ -119,6 +119,8 @@ export function createServer(config: ServerConfig): McpServer {
                 'quotation marks and therefore finds nothing. Quotes belong only around the ' +
                 'operands of a boolean expression, such as ' +
                 '`(not done) AND (due before tomorrow)`, and inside `regex matches /…/`.\n\n' +
+                'Each task is followed by the note and heading it is in, `(Note > Heading)`, as in ' +
+                'Obsidian. `hide backlink` leaves that out.\n\n' +
                 'With `show tree`, each task is followed by the list items nested under it — ' +
                 'subtasks, and plain bullets that are often the user\'s notes on the task. ' +
                 'Those are shown whether or not they match the query, and are not counted or ' +
@@ -277,7 +279,7 @@ function describeRootDirs(config: ServerConfig): string {
  * that. It gives the model reading this the one thing it otherwise lacks: a
  * structural mark separating what the server says from what the vault says.
  */
-function report(
+export function report(
     outcome: QueryOutcome,
     includeDetails: boolean,
     source: string,
@@ -313,7 +315,13 @@ function report(
     }
 
     if (outcome.searchError) {
-        parts.push(`## Error while running\n\n${outcome.searchError}`);
+        // No result, so no "Matches: 0" either: that would read as an answer.
+        parts.push(
+            `## Error while running\n\n${outcome.searchError}\n\nThe query was stopped; there is no result.`,
+            `## Query as it ran\n\n${outcome.explanation}`,
+            describeSettings(outcome.settings),
+        );
+        return parts.join('\n\n');
     }
 
     const cut = outcome.matchedBeforeLimit - outcome.matched;
