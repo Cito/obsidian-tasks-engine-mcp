@@ -1,0 +1,33 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Cito/obsidian-tasks-engine-mcp",
+  "title": "Obsidian Tasks Engine",
+  "description": "Query the tasks in an Obsidian vault with the Tasks plugin's own query engine. Read-only.",
+  "repository": {
+    "url": "https://github.com/Cito/obsidian-tasks-engine-mcp",
+    "source": "github"
+  },
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "obsidian-tasks-engine-mcp",
+      "version": "0.3.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "valueHint": "vault",
+          "description": "Your vault: the folder that contains .obsidian. Nothing outside it is read.",
+          "format": "filepath",
+          "placeholder": "/path/to/vault",
+          "isRequired": true,
+          "isRepeated": true
+        }
+      ]
+    }
+  ]
+}
