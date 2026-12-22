@@ -116,7 +116,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # Temporary: macos-15-intel instead of macos-latest. In December 2026
+        # jobs for macos-latest (arm64) waited 15 minutes and failed without a
+        # runner ("capacity constraints", says GitHub). The path tests do not
+        # depend on the processor. Go back to macos-latest once it has
+        # capacity again.
+        os: [macos-15-intel, windows-latest]
         node: ['22']
         include:
           - os: windows-latest
