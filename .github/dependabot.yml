@@ -44,6 +44,7 @@ updates:
       - dependency-name: flatpickr
       - dependency-name: i18next
       - dependency-name: moment
+      - dependency-name: monkey-around
       - dependency-name: mustache
       - dependency-name: mustache-validator
       - dependency-name: rrule
