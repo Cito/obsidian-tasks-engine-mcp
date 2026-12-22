@@ -23,6 +23,11 @@ so, and the sort key the engine puts in front of a group heading as a
 settings and the `<vault-content>` fence go *around* that result, never into
 it. Where faithful rendering shows more than a caller might expect (the
 whole subtree under `show tree`), the behaviour is documented, not changed.
+The one exception is length: over MCP, a query without a `limit` gets
+`limit 100`, and `query_tasks` has a `limit` parameter. The engine applies it as
+a line of the query, never a cut afterwards, so the result is still what
+Obsidian shows for the block with that line, and the response always says how
+many tasks are missing.
 The Obsidian comparison in `npm test` is what holds this.
 
 The second goal, of the same rank: **a vault is private data, and this server
@@ -232,4 +237,5 @@ shim needs, how the plugin starts up): skill `obsidian-tasks-engine`,
 Tool names and parameters (`rootDirs`, `filters`) are those of the older
 Obsidian Tasks MCP server written in Go that this one replaces. **They have to
 stay the same:** switching over should mean swapping only the `command` line
-in the MCP configuration, without touching the calling side.
+in the MCP configuration, without touching the calling side. Additions are
+optional parameters only, such as `limit`.

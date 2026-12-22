@@ -40,6 +40,15 @@ import { version } from './version';
 const maxRootDirs = 100;
 const maxToolInputElements = maxRootDirs + 10;
 
+/**
+ * How many tasks `query_tasks` returns when nobody set a limit.
+ *
+ * A broad query over a large vault matches thousands of tasks, and all of them
+ * would land in the context of the model that asked. A query with a `limit` of
+ * its own is left alone, and a cut is always announced (`limitNotice()`).
+ */
+const defaultLimit = 100;
+
 export interface ServerConfig {
     /** Vault directories from the command line. */
     roots: string[];
@@ -114,6 +123,8 @@ export function createServer(config: ServerConfig): McpServer {
                 'subtasks, and plain bullets that are often the user\'s notes on the task. ' +
                 'Those are shown whether or not they match the query, and are not counted or ' +
                 'limited by it.\n\n' +
+                `Without a \`limit\`, at most ${defaultLimit} tasks are returned, and the response says ` +
+                'how many more there are. Narrow the query, or set a higher `limit`, to see them.\n\n' +
                 'The response always explains the query; lines that were not understood are ' +
                 'reported as errors instead of being silently dropped. Use `explain_query` to ' +
                 'check a query before running it — it does not read a vault, and ' +
@@ -133,10 +144,18 @@ export function createServer(config: ServerConfig): McpServer {
                     .boolean()
                     .optional()
                     .describe('Also emit every field of each matching task as JSON. Default: false.'),
+                limit: z
+                    .int()
+                    .min(0)
+                    .optional()
+                    .describe(
+                        'Return at most this many tasks. If the query has a `limit` line too, the lower one ' +
+                            `applies. Default: the query's own \`limit\`, or ${defaultLimit} if it has none.`,
+                    ),
             }),
             annotations: { readOnlyHint: true, openWorldHint: false },
         },
-        async ({ rootDirs, filters, includeDetails }) => {
+        async ({ rootDirs, filters, includeDetails, limit }) => {
             const roots = rootDirs?.length ? rootDirs : defaultRoots;
             if (roots.length === 0) {
                 return fail('No vault directory given — neither as the `rootDirs` parameter nor at server start.');
@@ -145,9 +164,14 @@ export function createServer(config: ServerConfig): McpServer {
             if (refused) return fail(refused);
 
             try {
-                const outcome = await runQuery(roots, filters, { scope: defaultScope, enableJs: config.enableJs });
+                const outcome = await runQuery(roots, filters, {
+                    scope: defaultScope,
+                    enableJs: config.enableJs,
+                    limit,
+                    defaultLimit,
+                });
                 return {
-                    content: [{ type: 'text' as const, text: report(outcome, includeDetails ?? false, filters) }],
+                    content: [{ type: 'text' as const, text: report(outcome, includeDetails ?? false, filters, limit) }],
                     isError: outcome.error !== null || outcome.searchError !== null,
                 };
             } catch (error) {
@@ -253,7 +277,12 @@ function describeRootDirs(config: ServerConfig): string {
  * that. It gives the model reading this the one thing it otherwise lacks: a
  * structural mark separating what the server says from what the vault says.
  */
-function report(outcome: QueryOutcome, includeDetails: boolean, source: string): string {
+function report(
+    outcome: QueryOutcome,
+    includeDetails: boolean,
+    source: string,
+    requestedLimit: number | undefined,
+): string {
     const parts: string[] = [];
     const fromVault = vaultContentFence();
 
@@ -290,6 +319,7 @@ function report(outcome: QueryOutcome, includeDetails: boolean, source: string):
     const cut = outcome.matchedBeforeLimit - outcome.matched;
     const limitNote = cut > 0 ? ` (${outcome.matchedBeforeLimit} before \`limit\`, ${cut} cut off)` : '';
     parts.push(`## Matches: ${outcome.matched} of ${outcome.total} tasks${limitNote}`);
+    if (outcome.addedLimit !== null) parts.push(limitNotice(cut, outcome.addedLimit, requestedLimit));
     // `limit 0` is how a caller counts without receiving task text; then
     // nothing is shown although tasks matched, and the line must not say
     // otherwise.
@@ -318,6 +348,21 @@ function report(outcome: QueryOutcome, includeDetails: boolean, source: string):
     );
 
     return parts.join('\n\n');
+}
+
+/**
+ * Says that this server cut the result short, why, and how to see the rest.
+ * The query's own `limit` needs no such note: whoever wrote it knows.
+ */
+function limitNotice(notShown: number, limit: number, requested: number | undefined): string {
+    const why =
+        requested === undefined
+            ? `The query sets no \`limit\`, so this server stopped at ${limit}.`
+            : `The \`limit\` parameter of this call is ${limit}.`;
+    return (
+        `> **Note:** ${notShown} further ${notShown === 1 ? 'task' : 'tasks'} not shown. ${why} ` +
+        'This is not the complete result. To see more, narrow the query or set a higher `limit`.'
+    );
 }
 
 /**

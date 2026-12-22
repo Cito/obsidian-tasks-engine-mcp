@@ -135,6 +135,25 @@ returned as an empty result. We have already needed this: files from Windows
 once yielded zero tasks because of their CRLF line endings, and nothing said so;
 see [TESTS.md](TESTS.md).
 
+## A long result is bounded, and says so
+
+Over MCP, a query without a `limit` returns at most 100 tasks. In a large vault,
+`not done` can match thousands, and all of them would land in the context of the
+model that asked. This is the one place where the server returns less than
+Obsidian shows for the same block, so it follows three rules:
+
+- **The engine applies the limit.** `runQuery()` adds a `limit` line to the query
+  and runs it again; it does not cut the finished result. So the answer is still
+  what Obsidian shows for a block, namely the same one with that line, and the
+  explanation includes it.
+- **A `limit` somebody chose wins over the default**, whether it is in the query,
+  in the vault's global query or in the tool's `limit` parameter.
+- **The answer says how many tasks are missing**, above the result. A silent cut
+  would look like a complete answer, which is the mistake this project exists to
+  avoid.
+
+The default is in `src/mcp.ts`. The engine and the command-line tool have none.
+
 ## Security matters as much as correctness
 
 A vault holds much more than tasks. It is somebody's notes: medical

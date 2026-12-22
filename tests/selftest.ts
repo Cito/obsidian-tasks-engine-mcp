@@ -262,6 +262,85 @@ console.log('\nGlobal filter');
     );
 }
 
+console.log('\nLimits added to a query');
+{
+    const run = (filters: string, options: { limit?: number; defaultLimit?: number }) =>
+        runQuery([vault], filters, { enableJs: true, ...options });
+    const whole = await ask('not done');
+    const inQuery = await ask('not done\nlimit 3');
+    check('the vault has enough tasks for these checks', whole.matched > 10, String(whole.matched));
+
+    const byDefault = await run('not done', { defaultLimit: 3 });
+    check(
+        'the default limit cuts a query without one, and says so',
+        byDefault.matched === 3 && byDefault.matchedBeforeLimit === whole.matched && byDefault.addedLimit === 3,
+        `${byDefault.matched} of ${byDefault.matchedBeforeLimit}, added: ${byDefault.addedLimit}`,
+    );
+    check(
+        'the result is the one the same query gives with that `limit` line',
+        byDefault.markdown === inQuery.markdown && byDefault.tasks.length === 3,
+        byDefault.markdown,
+    );
+    check('the explanation names the limit', /At most 3 tasks/.test(byDefault.explanation), byDefault.explanation);
+
+    const exact = await run('not done', { defaultLimit: whole.matched });
+    check(
+        'a result that just fits is left alone',
+        exact.addedLimit === null && exact.markdown === whole.markdown && exact.explanation === whole.explanation,
+        `added: ${exact.addedLimit}`,
+    );
+
+    const own = await run('not done\nlimit 5', { defaultLimit: 3 });
+    check("the query's own limit beats the default", own.matched === 5 && own.addedLimit === null, String(own.matched));
+
+    const lower = await run('not done\nlimit 5', { limit: 2, defaultLimit: 3 });
+    check('a lower requested limit beats the query', lower.matched === 2 && lower.addedLimit === 2, String(lower.matched));
+    const higher = await run('not done\nlimit 5', { limit: 8, defaultLimit: 3 });
+    check('a higher requested limit does not', higher.matched === 5 && higher.addedLimit === null, String(higher.matched));
+    const raised = await run('not done', { limit: 8, defaultLimit: 3 });
+    check('a requested limit replaces the default', raised.matched === 8 && raised.addedLimit === 8, String(raised.matched));
+
+    const none = await run('not done', { limit: 0 });
+    check(
+        'limit 0 counts without returning a task',
+        none.matched === 0 && none.matchedBeforeLimit === whole.matched && none.tasks.length === 0 && none.markdown === '',
+        none.markdown,
+    );
+
+    const continued = await run('not done \\', { defaultLimit: 3 });
+    check(
+        'a query ending in a backslash does not swallow the limit',
+        continued.error === null && continued.matched === 3,
+        continued.error ?? String(continued.matched),
+    );
+
+    const perGroup = await run('not done\ngroup by filename\nlimit groups to 1 task', { defaultLimit: 3 });
+    check(
+        '`limit groups` alone does not count as a limit on the result',
+        perGroup.matched <= 3 && perGroup.addedLimit === 3,
+        `${perGroup.matched}, added: ${perGroup.addedLimit}`,
+    );
+
+    // The vault's owner may have set a limit for every query.
+    const limited = mkdtempSync(join(tmpdir(), 'obsidian-tasks-limit-'));
+    try {
+        const settingsDir = join(limited, '.obsidian', 'plugins', 'obsidian-tasks-plugin');
+        mkdirSync(settingsDir, { recursive: true });
+        writeFileSync(join(settingsDir, 'data.json'), JSON.stringify({ globalQuery: 'limit 5' }));
+        writeFileSync(join(limited, 'Note.md'), '- [ ] task\n'.repeat(9));
+        const global = await runQuery([limited], 'not done', { defaultLimit: 3 });
+        check(
+            'a limit in the global query beats the default',
+            global.matched === 5 && global.addedLimit === null,
+            `${global.matched}, added: ${global.addedLimit}`,
+        );
+        const ignoring = await runQuery([limited], 'ignore global query\nnot done', { defaultLimit: 3 });
+        check('unless the query ignores the global query', ignoring.matched === 3, String(ignoring.matched));
+    } finally {
+        rmSync(limited, { recursive: true, force: true });
+    }
+}
+
 console.log('\nScope');
 {
     const whole = await runQuery([vault], 'not done', { enableJs: true });

@@ -13,7 +13,6 @@ Priorities, highest to lowest: 🔺 ⏫ 🔼 (nothing) 🔽 ⏬.
 
 ## The server
 
-- [ ] A result budget for `query_tasks`: a `limit` parameter and an explicit "N further tasks not shown" line. A broad query over a large vault returns an enormous block of Markdown into the model's context. The notice matters more than the limit, because silent truncation is what this project wants to avoid #mcp ⏫ ➕ 2026-09-12
 - [ ] A `vault_info` tool, so an assistant can see the configured roots, the global filter and the custom statuses without first running a query. Today that information only comes with a result #mcp 🆔 vault-info 🔼 ➕ 2026-09-12
 - [ ] Count the bytes of a request body instead of trusting its stated length. Today a body without a `Content-Length` is refused (`411`). That closes the chunked-request hole, but it would also refuse a legitimate client. No MCP client sends such a request today, but no rule forbids it. A byte counter ahead of the SDK's own reader would accept it and still stop at the limit; the difficult part is counting without consuming what the SDK is about to read #mcp 🔽 ➕ 2026-09-12
 - [ ] Offer the quick reference as an MCP resource as well as a tool, for clients that pre-load resources and would then have the syntax in context without spending a call #mcp 🔽 ➕ 2026-09-12
@@ -54,6 +53,7 @@ reasons are in [ARCHITECTURE.md](ARCHITECTURE.md) under "Non-goals".
 
 ## Done
 
+- [x] A result budget for `query_tasks`: an optional `limit` parameter, at most 100 tasks when neither the query nor the global query sets a limit, and an "N further tasks not shown" note whenever the server cut the result #mcp ⏫ ➕ 2026-09-12 ✅ 2026-12-22
 - [x] Check whether the submodule pin is behind upstream, and whether the version named in the README still matches (moved to obsidian-tasks 8.6.0) #maintenance 🔁 every 3 months 📅 2026-12-12 ✅ 2026-10-25
 - [x] Pin `rootDirs` to the `-root` directories on every transport, not only under `--http`, with `--allow-any-root` as the human opt-out #mcp #security ✅ 2026-09-12
 - [x] Say problems in the vault's own terms: relative paths, line numbers instead of lines, `src/paths.ts` as the one place that decides #security #engine 🆔 relative-problems ✅ 2026-09-12

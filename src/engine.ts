@@ -61,11 +61,29 @@ export interface TaskDetails {
     markdown: string;
 }
 
+/** What a caller can ask for beyond the query itself. */
+export interface RunOptions extends EngineOptions {
+    /** Return at most this many tasks, even if the query's own `limit` is higher. */
+    limit?: number;
+    /**
+     * The same bound, but only for a query that has no `limit` of its own —
+     * neither in its text nor in the vault's global query. Ignored when `limit`
+     * is given.
+     */
+    defaultLimit?: number;
+}
+
 export interface QueryOutcome extends QueryReport {
     /** Matches after `limit`. */
     matched: number;
     /** Matches before `limit` — shows how much `limit` cut off. */
     matchedBeforeLimit: number;
+    /**
+     * The `limit` that was added to the query because of `RunOptions`, or
+     * `null` if the result is the query's own. Whoever shows the result has to
+     * say so: a cut nobody mentions looks like a complete answer.
+     */
+    addedLimit: number | null;
     /** Total number of tasks in the vault. */
     total: number;
     /** Files that could not be read or parsed. Never conceal these. */
@@ -135,7 +153,7 @@ async function explainOnlyExclusive(
 export async function runQuery(
     rootDirs: string[],
     source: string,
-    options: EngineOptions = {},
+    options: RunOptions = {},
 ): Promise<QueryOutcome> {
     return engineLock.runExclusive(() => runQueryExclusive(rootDirs, source, options));
 }
@@ -143,7 +161,7 @@ export async function runQuery(
 async function runQueryExclusive(
     rootDirs: string[],
     source: string,
-    options: EngineOptions,
+    options: RunOptions,
 ): Promise<QueryOutcome> {
     await bootstrap();
 
@@ -151,11 +169,10 @@ async function runQueryExclusive(
     const vault = readVault(rootDirs, options.scope);
 
     const queryStarted = Date.now();
-    const query = buildQuery(source);
-    const explanation = explain(source);
+    let query = buildQuery(source);
 
     const base = {
-        explanation,
+        explanation: explain(source),
         settings,
         total: vault.tasks.length,
         problems: vault.problems,
@@ -174,6 +191,7 @@ async function runQueryExclusive(
             error: query.error,
             matched: 0,
             matchedBeforeLimit: 0,
+            addedLimit: null,
             searchError: null,
             markdown: '',
             tasks: [],
@@ -181,7 +199,17 @@ async function runQueryExclusive(
         };
     }
 
-    const result = query.applyQueryToTasks(vault.tasks);
+    let result = query.applyQueryToTasks(vault.tasks);
+
+    const bound = options.limit ?? (query.limit === undefined ? options.defaultLimit : undefined);
+    const addedLimit = bound !== undefined && result.totalTasksCount > bound ? bound : null;
+    if (addedLimit !== null) {
+        source = withLimit(source, addedLimit);
+        query = buildQuery(source);
+        base.explanation = explain(source);
+        result = query.applyQueryToTasks(vault.tasks);
+    }
+
     const markdown = stripGlobalFilter(await renderMarkdown(source, query, result));
 
     return {
@@ -189,6 +217,7 @@ async function runQueryExclusive(
         error: null,
         matched: result.totalTasksCount,
         matchedBeforeLimit: result.totalTasksCountBeforeLimit,
+        addedLimit,
         searchError: result.searchErrorMessage ?? null,
         markdown: markdown.trim(),
         tasks: result.groups.flatMap((group) => group.tasks).map(describeTask),
@@ -199,6 +228,19 @@ async function runQueryExclusive(
 /** Exactly the path QueryRenderer takes — global query included. */
 function buildQuery(source: string): Query {
     return getQueryForQueryRenderer(source, GlobalQuery.getInstance(), noQueryFile);
+}
+
+/**
+ * The query with a `limit` line at its end, where it overrides any earlier one.
+ *
+ * The result is bounded by the engine and not cut afterwards: this way it is
+ * still what Obsidian shows for a block, namely for the same block with that
+ * line, and the explanation says so by itself. The empty line in between is
+ * for a query ending in a backslash, which would otherwise swallow the
+ * instruction as its continuation.
+ */
+function withLimit(source: string, limit: number): string {
+    return `${source}\n\nlimit ${limit}`;
 }
 
 /** Also explains the global filter and the global query. */
