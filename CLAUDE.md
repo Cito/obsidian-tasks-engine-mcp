@@ -72,7 +72,10 @@ line in the same commit as the pin, not afterwards.
   guarantee against a damaged vault — a mangled task, a note rewritten by a
   parsing edge case, an edit landing while Obsidian has the file open — and it
   is only a guarantee while it has no exceptions. One write path and every
-  later lost note has to be investigated instead of ruled out.
+  later lost note has to be investigated instead of ruled out. This holds for
+  now: a compelling use case may reopen it (the user's decision), and writing
+  would then be opt-in — off by default, enabled in the server's start
+  command, never by a tool-call argument.
 - **Nothing outside the vault is ever read.** The walk in `src/vault.ts` is
   bounded by the real path of the root: a symbolic link leading out is skipped
   and reported, `..` in a scope is refused, and `outsideConfiguredRoots()` in

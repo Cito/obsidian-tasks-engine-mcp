@@ -23,6 +23,10 @@ Priorities, highest to lowest: 🔺 ⏫ 🔼 (nothing) 🔽 ⏬.
     - **Where the vectors come from: pluggable, and off by default.** (a) An OpenAI-compatible `/v1/embeddings` endpoint (llama.cpp's `llama-server`, Ollama, LM Studio or a hosted API), configured by URL and model on the command line, never per request. (b) A small local model in-process via `node-llama-cpp`, e.g. EmbeddingGemma-300M, which is fast enough on a CPU for task-length strings. (a) adds no dependency but is a network call, which "no network calls" in the risk section rules out today; (b) keeps everything in the process but adds a heavy optional dependency. Either way the section on risks has to be changed in the same patch, and a remote endpoint means task text leaves the machine a second time, to a second party.
     - **Embed tasks, not files.** Vectors per task line, cached by a hash of the description and the model name, computed only for the tasks the query already let through, so `-scope` and the filters bound the cost as well as the disclosure. Compute them before the engine lock is taken, so a cold cache does not stall other callers; the query time budget has to count this time too. Mind the model's prompt conventions: EmbeddingGemma expects different prefixes for queries and documents, and results degrade noticeably without them.
     - **Reusing an existing search index such as [qmd](https://github.com/tobi/qmd).** Tempting, since a vault indexed by qmd already has embeddings, but a poor fit: its vectors belong to chunks of whole notes, so every task in a chunk would get the same score; its SQLite schema is internal and changes with its releases; and it indexes the entire vault, so reading it would bypass `-scope`. The model can reasonably be shared, but not the index: the same GGUF file for (b), or the same local endpoint for (a). Pre-selecting files with qmd's own MCP server and then running a Tasks query over them is possible as well, but an assistant can already combine those two tools without any change here.
+- [ ] Tasks-aware writing, only if a compelling use case turns up. Writing is off the table for now (see [ARCHITECTURE.md](ARCHITECTURE.md), "Non-goals"); this records what it could look like. A plain edit only ticks the box, while the plugin also adds the done date, creates the next occurrence of a recurring task and follows custom statuses and `🏁 delete` #mcp #engine ⏬ ➕ 2026-12-22
+    - **Preview first.** A tool such as `preview_task_completion` takes `filters` that match exactly one task, plus an optional target status, and returns note, line number, old line, new lines (possibly none) and the date used. The assistant writes the change after checking that the old line still matches, and keeps the file's line endings. The server writes nothing.
+    - **Opt-in.** Off by default, enabled in the server's start command, never by a tool-call argument; without the switch the tool is not listed.
+    - **Before it can be trusted:** comparison cases captured from Obsidian, with a fixed "today". A server that writes itself would in addition need atomic writes and a way to handle notes Obsidian has open.
 
 ## The engine and the vault
 
@@ -46,7 +50,7 @@ automatically.
 These are cancelled and not deleted, so that nobody proposes them a second time. The
 reasons are in [ARCHITECTURE.md](ARCHITECTURE.md) under "Non-goals".
 
-- [-] Write to the vault: complete tasks, add tasks, edit them #engine ❌ 2026-09-12
+- [-] Write to the vault: complete tasks, add tasks, edit them (for now: reconsidered given a compelling use case, and then opt-in) #engine ❌ 2026-09-12
 - [-] Translate natural language into Tasks queries inside the server #mcp ❌ 2026-09-12
 - [-] Port the engine to a compiled language, such as Go or Rust #engine ❌ 2026-09-12
 - [-] Swap the runtime from Node to Bun. It runs there already and about 15% faster; requiring it would cost every user who has Node and not Bun #engine ❌ 2026-09-12

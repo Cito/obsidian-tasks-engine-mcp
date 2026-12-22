@@ -379,10 +379,16 @@ patch, and give the reason.
 ## Non-goals
 
 These are deliberate limits, not gaps we plan to fill. They are listed here so
-that nobody spends an evening implementing one of them.
+that nobody spends an evening implementing one of them unasked. Writing is the
+one that is decided for now rather than for good.
 
-**Nothing is ever written.** No completing a task, no adding one, no editing
-one, and nothing in `.obsidian/` either.
+**Nothing is written, for now.** No completing a task, no adding one, no editing
+one, and nothing in `.obsidian/` either. So far there is no use case compelling
+enough to give that up: writing is left to whatever else the assistant has, such
+as direct file access, the Obsidian CLI or another MCP server. If you have such a
+use case, for instance one that needs the plugin's own logic, please open an
+issue. Should writing ever be added, it is opt-in: off by default, and enabled by
+whoever configures the server, never by an argument of a tool call.
 
 Any tool that works on a vault carries two risks, and this decision addresses
 only one of them. The first is that the contents leak. Being read-only does not
