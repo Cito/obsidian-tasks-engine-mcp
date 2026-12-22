@@ -32,7 +32,7 @@ concurrency:
 
 jobs:
   test:
-    name: test (Node ${{ matrix.node }})
+    name: test (node-${{ matrix.node }})
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     # The suite takes about a minute; a hung smoke test must not hold a
@@ -106,7 +106,7 @@ jobs:
   # npm 10 — a Windows user on Node 26 found `npx` with a package file
   # failing where CI had passed.
   platforms:
-    name: platforms (${{ matrix.os }}, Node ${{ matrix.node }})
+    name: platforms (${{ matrix.os }}, node-${{ matrix.node }})
     if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
     # Longer than on Linux: Windows is slower, and macOS may first wait for a
