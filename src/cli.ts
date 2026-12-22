@@ -68,10 +68,16 @@ if (bad || args.length < (check ? 1 : 2)) {
     process.exit(2);
 }
 
-if (check) {
-    await runCheck(args);
-} else {
-    await runQueryFile(args.slice(0, -1), args[args.length - 1]);
+try {
+    if (check) {
+        await runCheck(args);
+    } else {
+        await runQueryFile(args.slice(0, -1), args[args.length - 1]);
+    }
+} catch (error) {
+    // Without the stack: it says nothing about what was wrong with the call.
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
 }
 
 async function runQueryFile(rootDirs: string[], queryFile: string) {

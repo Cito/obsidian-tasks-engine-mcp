@@ -130,8 +130,8 @@ error, never a silently reduced result. The existing servers failed at exactly
 this point.
 
 The rule also applies to files. A file that cannot be read appears under
-"Problems while reading", and a scope that does not exist is reported and not
-returned as an empty result. We have already needed this: files from Windows
+"Problems while reading", and a scope that exists in none of the vaults is an
+error and not an empty result. We have already needed this: files from Windows
 once yielded zero tasks because of their CRLF line endings, and nothing said so;
 see [TESTS.md](TESTS.md).
 

@@ -250,11 +250,13 @@ export function readVault(
     const alreadyRead = new Set<string>();
     let fileCount = 0;
     const parseError = reportParseError(problems);
+    let skippedScopes = 0;
 
     for (const vaultRoot of rootDirs) {
         const start = scope ? join(vaultRoot, scope) : vaultRoot;
         if (scope && !isInside(start, vaultRoot)) {
             problems.push(`scope '${scope}' leads outside the vault — skipped.`);
+            skippedScopes++;
             continue;
         }
         const real = realPathFor(vaultRoot);
@@ -263,6 +265,7 @@ export function readVault(
         // target as its boundary and read all of it. So compare real paths.
         if (scope && !scopeStaysInside(start, vaultRoot, real)) {
             problems.push(`scope '${scope}' leads outside the vault — skipped.`);
+            skippedScopes++;
             continue;
         }
         if (!isDirectory(start)) {
@@ -273,6 +276,7 @@ export function readVault(
             const what = existsSync(start) ? 'not a directory' : 'does not exist';
             const skipped = start === vaultRoot ? 'nothing was read from it' : 'this scope was skipped';
             problems.push(`${vaultRelative(start, vaultRoot)}: ${what} — ${skipped}.`);
+            if (scope) skippedScopes++;
             continue;
         }
         const walked = findMarkdownFiles(start, vaultRoot, real, alreadyRead);
@@ -306,6 +310,13 @@ export function readVault(
                 problems.push(`${path}: ${describeProblem(error)}`);
             }
         }
+    }
+
+    // With several vaults a scope may exist in only some of them; that stays a
+    // warning. In none of them, nothing was read, and "0 of 0 tasks" would
+    // read as an answer.
+    if (scope && skippedScopes === rootDirs.length) {
+        throw new Error(`scope '${scope}' could not be read, so there is no result. ${problems.join(' ')}`);
     }
 
     return { tasks, fileCount, millis: Date.now() - started, problems, noteNames, sources };
