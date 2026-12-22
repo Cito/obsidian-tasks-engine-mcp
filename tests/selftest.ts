@@ -73,7 +73,7 @@ console.log('\nCode blocks and frontmatter are not task sources');
     check('the real task next to them is found', real.matched === 1);
 
     const examples = await ask('description includes example line');
-    check('nothing out of a block inside a list item or a callout', examples.matched === 0, descriptions(examples).join(' | '));
+    check('nothing out of nested blocks, indented code or formulas', examples.matched === 0, descriptions(examples).join(' | '));
     const around = await ask('description includes around a block\nshow tree\nhide backlink');
     check(
         'the tasks around such blocks are found, with their tree',
@@ -86,6 +86,10 @@ console.log('\nCode blocks and frontmatter are not task sources');
                 '- [ ] Callout around a block',
                 '    - [ ] Callout child around a block',
                 '- [ ] Below inline code, around a block',
+                '- [ ] Below indented code, around a block',
+                '- [ ] Below a formula, around a block',
+                '- [ ] Below a formula on one line, around a block',
+                '- [ ] Below an unclosed formula, around a block',
             ].join('\n'),
         around.markdown,
     );

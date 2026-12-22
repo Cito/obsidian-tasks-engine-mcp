@@ -149,6 +149,28 @@ export function parseFileMetadata(content: string): CachedMetadata {
             continue;
         }
 
+        // Both checked in Obsidian on 2026-12-22: a `- [ ]` in a formula or in
+        // indented code is not a task there.
+        const mathEnd = endOfMath(lines, index);
+        if (mathEnd !== undefined) {
+            sections.push({ position: span(index, mathEnd), type: 'math' });
+            index = mathEnd + 1;
+            continue;
+        }
+        // Right below a paragraph an indented line is no code block; what
+        // Obsidian makes of a list item there has not been checked.
+        const belowParagraph = index > 0 && lines[index - 1].trim() !== '' && sections.at(-1)?.type === 'paragraph';
+        if (isIndentedCode(line) && !belowParagraph) {
+            let end = index;
+            for (let next = index + 1; next < lines.length; next++) {
+                if (isIndentedCode(lines[next])) end = next;
+                else if (lines[next].trim() !== '') break;
+            }
+            sections.push({ position: span(index, end), type: 'code' });
+            index = end + 1;
+            continue;
+        }
+
         const comment = COMMENT_OPEN.exec(line);
         if (comment && !closesOnSameLine(line, comment[1])) {
             // A list item inside a comment block is no list item to Obsidian —
@@ -200,6 +222,7 @@ export function parseFileMetadata(content: string): CachedMetadata {
             lines[end + 1].trim() !== '' &&
             !HEADING.test(lines[end + 1]) &&
             !opensFence(lines[end + 1]) &&
+            endOfMath(lines, end + 1) === undefined &&
             !LIST_ITEM.test(lines[end + 1]) &&
             !COMMENT_OPEN.test(lines[end + 1])
         ) {
@@ -255,6 +278,24 @@ function splitLine(line: string, maxQuote = Infinity): LineParts {
 function opensFence(line: string): boolean {
     const { indent, base, text } = splitLine(line);
     return FENCE.test(text) && indent - base < 4;
+}
+
+/** Four columns or more, outside any list or quote: code without a fence. */
+function isIndentedCode(line: string): boolean {
+    const { quote, indent, text } = splitLine(line);
+    return quote === 0 && indent >= 4 && text !== '';
+}
+
+/**
+ * The last line of the formula (`$$ … $$` over several lines) that starts at
+ * `start`, or `undefined` if none does. One that is never closed does not
+ * count: it would hide every task below it.
+ */
+function endOfMath(lines: string[], start: number): number | undefined {
+    const opening = /^ {0,3}\$\$(.*)$/.exec(lines[start]);
+    if (!opening || opening[1].includes('$$')) return undefined;
+    const end = lines.findIndex((line, index) => index > start && line.includes('$$'));
+    return end === -1 ? undefined : end;
 }
 
 /**

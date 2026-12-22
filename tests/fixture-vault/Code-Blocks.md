@@ -39,3 +39,27 @@ Blocks inside list items are code as well:
 ```this is inline code, not the start of a block```
 
 - [ ] Below inline code, around a block
+
+Indented by four spaces, and by a tab:
+
+    - [ ] example line in indented code
+
+    - [ ] example line after a blank one
+
+	- [ ] example line behind a tab
+
+- [ ] Below indented code, around a block
+
+$$
+- [ ] example line in a formula
+$$
+
+- [ ] Below a formula, around a block
+
+$$ x = 1 $$
+
+- [ ] Below a formula on one line, around a block
+
+$$ a formula that is never closed
+
+- [ ] Below an unclosed formula, around a block
