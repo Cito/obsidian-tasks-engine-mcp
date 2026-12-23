@@ -94,6 +94,7 @@ src/settings.ts        adopt the vault settings
 src/paths.ts           how a path is compared, and how a problem is worded
 src/vault.ts           read the vault → Task[], via the plugin's FileParser
 src/engine.ts          build, run and shape the query
+src/date-notes.ts      points out date filters read differently than written
 src/invariants.ts      checks that hold for every vault (--check)
 src/cli.ts             test tool without the MCP layer
 src/server.ts          MCP server: entry point, stdio and HTTP transport
@@ -139,6 +140,19 @@ One more filter could be dropped silently: `{{query.file.folder}}` and presets
 such as `this_folder` stand for the note the query is written in. Here a query is
 not in a note, and with an empty path such a line would match every task. So
 `src/engine.ts` turns it into an error.
+
+Date filters can lose half a line. The engine looks for a date and ignores the
+words around it: `due by friday` is due *on* Friday, `due within 7 days` is due
+on the one day a week from now, and `due 2026-12-01 to 2026-12-31` is due on the
+1st. Obsidian does the same, so the result stays as it is and this is not an
+error. But the answer has a note that names the ignored words and says how the
+engine reads the line (`src/date-notes.ts`). The note appears with matches too,
+because a list that is too short is harder to notice than an empty one.
+
+The engine does not tell which words it used, so this file repeats a small part
+of its date parsing. That goes against the idea of this project, and is
+acceptable only because a mistake there can add or omit a note but never change a
+result. CONTRIBUTING.md says what to check when the submodule moves.
 
 ## A long result is bounded, and says so
 

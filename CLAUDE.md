@@ -62,6 +62,12 @@ release and that line is a false claim. `npm test` fails while the two
 disagree, so the reminder is enforced rather than remembered — but update the
 line in the same commit as the pin, not afterwards.
 
+**A bump also has to recheck `src/date-notes.ts`.** It is the one place that
+repeats engine logic: how `DateField` and `DateParser` find a date in a line,
+to point out filters read differently from how they are written (`due by
+friday` is one day). If those two files changed, compare them by hand; what
+the tests catch is in CONTRIBUTING.md, same section.
+
 ## Hard rules
 
 - **Never modify `vendor/obsidian-tasks`.** The whole point is
@@ -178,6 +184,8 @@ src/paths.ts           how a path is compared, and how a problem is said
 src/vault.ts           read the vault -> Task[], via the plugin's FileParser
 src/engine.ts          build, run and shape the query — the shared middle
                        (serialised: one run at a time, see below)
+src/date-notes.ts      points out date filters read differently than written
+                       (repeats engine logic: recheck on every bump)
 src/invariants.ts      checks that hold for every vault (--check)
 src/cli.ts             test tool without the MCP layer
 src/server.ts          MCP server: entry point, stdio (default) or

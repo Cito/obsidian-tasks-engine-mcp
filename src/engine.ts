@@ -28,6 +28,7 @@ import { GroupDisplayHeading } from '../vendor/obsidian-tasks/src/Query/Group/Gr
 import type { ListItem } from '../vendor/obsidian-tasks/src/Task/ListItem';
 import type { Task } from '../vendor/obsidian-tasks/src/Task/Task';
 
+import { dateNotes, type DateNote } from './date-notes';
 import { applyVaultSettings, type AppliedSettings, type EngineOptions } from './settings';
 import { noteName, readVault } from './vault';
 
@@ -36,6 +37,8 @@ export interface QueryReport {
     error: string | null;
     /** Plain text of what the query actually does. */
     explanation: string;
+    /** Date filters that were understood, but not as they are written. */
+    dateNotes: DateNote[];
     /** Which vault settings were in force. */
     settings: AppliedSettings;
 }
@@ -194,7 +197,12 @@ async function explainOnlyExclusive(
     await bootstrap();
     const settings = applyVaultSettings(rootDirs, options);
     const query = buildQuery(source);
-    return { error: query.error ?? null, explanation: explain(source), settings };
+    return {
+        error: query.error ?? null,
+        explanation: explain(source),
+        dateNotes: dateNotes(query),
+        settings,
+    };
 }
 
 export async function runQuery(
@@ -220,6 +228,7 @@ async function runQueryExclusive(
 
     const base = {
         explanation: explain(source),
+        dateNotes: dateNotes(query),
         settings,
         total: vault.tasks.length,
         problems: vault.problems,

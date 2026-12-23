@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { runQuery, withoutSortKey, type QueryOutcome } from '../src/engine';
+import { explainOnly, runQuery, withoutSortKey, type QueryOutcome } from '../src/engine';
 import { checkVault, RULES } from '../src/invariants';
 import { report } from '../src/mcp';
 import { isInside, vaultRelative } from '../src/paths';
@@ -1243,6 +1243,105 @@ console.log('\nThe version in the README');
         `${entry.version}, ${entry.packages.map((item) => item.version).join(', ')}`,
     );
     check('its description fits the 100 characters allowed', entry.description.length <= 100, String(entry.description.length));
+}
+
+/**
+ * `src/date-notes.ts` repeats how the engine finds a date in a line. These
+ * checks hold the copy against the engine, and after a submodule bump they are
+ * what says that it has to be looked at again (CONTRIBUTING.md, "Keeping the
+ * submodule current").
+ */
+console.log('\nDate filters read differently');
+{
+    // The line, what the note says, and how the engine has to read the line
+    // for that note to be true.
+    const noted: [string, string, string][] = [
+        ['due befor 2026-12-24', '`befor` is ignored', 'due date is on 2026-12-24'],
+        ['due by 2026-12-24', '`by` is ignored', 'due date is on 2026-12-24'],
+        ['due not before 2026-12-24', '`not before` is ignored', 'due date is on 2026-12-24'],
+        ['due date is before 2026-12-24', '`date is before` is ignored', 'due date is on 2026-12-24'],
+        ['happens < 2026-12-24', '`<` is ignored', 'due, start or scheduled date is on 2026-12-24'],
+        ['due before 2026-12-31 and after 2026-12-01', '`and after` is ignored', 'due date is before 2026-12-01'],
+        ['due before the end of this month', '`the end of` is ignored', 'due date is before'],
+        ['due this week or next week', '`or next week` is ignored', 'due date is between'],
+        ['due monday or friday', '`or` is ignored', 'due date is between'],
+        ['due 2026-12-01 to 2026-12-31', 'only the first of the two dates', 'due date is on 2026-12-01'],
+        ['due from today to 2099-12-31', 'only the first of the two dates', 'due date is on'],
+        ['due within 7 days', '`within 7 days` is taken as a single day', 'due date is on'],
+        ['due in the next 7 days', '`next 7 days` is taken as a single day', 'due date is on'],
+        ['done last 7 days', '`last 7 days` is taken as a single day', 'done date is on'],
+        ['due This Week', '`This Week` is taken as a single day', 'due date is on'],
+        ['due December 2026', '`December 2026` is taken as a single day', 'due date is on 2026-12-01'],
+        ['due after December 2026', '`December 2026` is taken as a single day', 'due date is after 2026-12-01'],
+    ];
+    for (const [line, problem, reading] of noted) {
+        const { error, dateNotes } = await explainOnly([vault], line);
+        const [note] = dateNotes;
+        check(
+            line,
+            error === null && dateNotes.length === 1 && note.problem.includes(problem) && note.reading.startsWith(reading),
+            error ?? (JSON.stringify(dateNotes) || 'no note'),
+        );
+    }
+
+    const plain = [
+        'due tomorrow',
+        'due on 2026-12-24 (Thursday)',
+        'due on Friday, 25 December 2026',
+        'due in 7 days',
+        'due before in 7 days',
+        'done after 7 days ago',
+        'due before December 2026',
+        'due 2026-12',
+        'due 2026-12-01 2026-12-31',
+        'due between 2026-12-01 and 2026-12-31',
+        'due today or tomorrow',
+        'due date is invalid',
+        'no due date',
+        'description includes (due by friday)',
+        '(due before tomorrow) AND (NOT (scheduled this week))',
+    ];
+    for (const line of plain) {
+        const { error, dateNotes } = await explainOnly([vault], line);
+        check(`no note: ${line}`, error === null && dateNotes.length === 0, error ?? JSON.stringify(dateNotes));
+    }
+
+    const combined = await explainOnly([vault], '(due by friday) AND ((due within 7 days) OR (no due date))');
+    check(
+        'the parts of a boolean combination are checked one by one',
+        combined.dateNotes.map((note) => note.instruction).join('|') === 'due by friday|due within 7 days',
+        JSON.stringify(combined.dateNotes),
+    );
+
+    // The engine's own documentation comes with the submodule, so whatever
+    // date syntax a bump brings is in here too — and must not get a note.
+    const docs = resolve(vault, '..', '..', 'vendor', 'obsidian-tasks', 'docs');
+    const documented = new Set<string>();
+    for (const name of readdirSync(docs, { recursive: true, encoding: 'utf8' })) {
+        if (!name.endsWith('.md')) continue;
+        for (const line of readFileSync(join(docs, name), 'utf8').split('\n')) {
+            // ` =>` ends a line of an explanation; what precedes it is the filter.
+            const filter = line.trim().replace(/ =>$/, '');
+            // The line below that is the engine's own wording, not a query.
+            if (/ date is (?:on|before|after|between)\b/.test(filter)) continue;
+            if (/^\W*(?:NOT \W*)?(?:due|done|scheduled|starts|happens|created|cancelled) /.test(filter)) {
+                documented.add(filter);
+            }
+        }
+    }
+    let understood = 0;
+    const wronglyNoted: string[] = [];
+    for (const line of documented) {
+        const { error, dateNotes } = await explainOnly([vault], line);
+        if (error !== null) continue;
+        understood++;
+        for (const note of dateNotes) wronglyNoted.push(`${note.instruction}: ${note.problem}`);
+    }
+    check(
+        `no note on the date filters in the engine's documentation (${understood})`,
+        understood > 30 && wronglyNoted.length === 0,
+        wronglyNoted.join('\n') || `only ${understood} found`,
+    );
 }
 
 console.log('\nReading without incident');

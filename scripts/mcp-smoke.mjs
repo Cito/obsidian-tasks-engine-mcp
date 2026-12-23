@@ -227,6 +227,18 @@ async function checkTools(client, era) {
     show('query_tasks — search text in quotation marks (the hint must appear)', quoted);
     check('quoted search text is pointed out', text(quoted).includes('including the quotation marks'));
 
+    const misread = { filters: 'due within 7 days' };
+    const inResult = await client.callTool({ name: 'query_tasks', arguments: misread });
+    show('query_tasks — a period read as one day (the note must appear)', inResult);
+    check('a date filter read differently is pointed out', text(inResult).includes('is taken as a single day'));
+    check('and is not an error, as in Obsidian', inResult.isError !== true && text(inResult).includes('## Matches:'));
+    const inCheck = await client.callTool({ name: 'explain_query', arguments: misread });
+    check(
+        'explain_query points it out too, and does not say all is well',
+        text(inCheck).includes('is taken as a single day') && !text(inCheck).includes('Every line understood'),
+        text(inCheck).slice(0, 300),
+    );
+
     const syntax = await client.callTool({ name: 'tasks_query_syntax', arguments: {} });
     const topics = text(syntax).split('\n## ').length - 1;
     check('tasks_query_syntax returns the reference', topics > 5, `${topics} topic blocks`);

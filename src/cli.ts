@@ -101,6 +101,10 @@ async function runQueryFile(rootDirs: string[], queryFile: string) {
     console.log();
     console.log('=== explainQuery() ===');
     console.log(outcome.explanation);
+    for (const { instruction, problem, reading } of outcome.dateNotes) {
+        console.log(`NOTE: "${instruction}": ${problem}. Read as: ${reading}.`);
+    }
+    if (outcome.dateNotes.length > 0) console.log();
 
     if (outcome.error) {
         console.log(timing);
