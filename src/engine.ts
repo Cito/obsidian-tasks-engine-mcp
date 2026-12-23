@@ -19,7 +19,7 @@ import { Mutex } from 'async-mutex';
 import { GlobalFilter } from '../vendor/obsidian-tasks/src/Config/GlobalFilter';
 import { GlobalQuery } from '../vendor/obsidian-tasks/src/Config/GlobalQuery';
 import { explainResults, getQueryForQueryRenderer } from '../vendor/obsidian-tasks/src/Query/QueryRendererHelper';
-import type { Query } from '../vendor/obsidian-tasks/src/Query/Query';
+import { Query } from '../vendor/obsidian-tasks/src/Query/Query';
 import type { QueryResult } from '../vendor/obsidian-tasks/src/Query/QueryResult';
 import { TasksFile } from '../vendor/obsidian-tasks/src/Scripting/TasksFile';
 import { MarkdownQueryResultsRenderer } from '../vendor/obsidian-tasks/src/Renderer/MarkdownQueryResultsRenderer';
@@ -200,7 +200,7 @@ async function explainOnlyExclusive(
     return {
         error: query.error ?? null,
         explanation: explain(source),
-        dateNotes: dateNotes(query),
+        dateNotes: dateNotes(query, new Query(source, unknownQueryFile)),
         settings,
     };
 }
@@ -228,7 +228,7 @@ async function runQueryExclusive(
 
     const base = {
         explanation: explain(source),
-        dateNotes: dateNotes(query),
+        dateNotes: dateNotes(query, new Query(source, unknownQueryFile)),
         settings,
         total: vault.tasks.length,
         problems: vault.problems,

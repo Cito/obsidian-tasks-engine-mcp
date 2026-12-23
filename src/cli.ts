@@ -101,8 +101,9 @@ async function runQueryFile(rootDirs: string[], queryFile: string) {
     console.log();
     console.log('=== explainQuery() ===');
     console.log(outcome.explanation);
-    for (const { instruction, problem, reading } of outcome.dateNotes) {
-        console.log(`NOTE: "${instruction}": ${problem}. Read as: ${reading}.`);
+    for (const { instruction, problem, reading, fromGlobalQuery } of outcome.dateNotes) {
+        const origin = fromGlobalQuery ? ' (global query)' : '';
+        console.log(`NOTE: "${instruction}"${origin}: ${problem}. Read as: ${reading}.`);
     }
     if (outcome.dateNotes.length > 0) console.log();
 

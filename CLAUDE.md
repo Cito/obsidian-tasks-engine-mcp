@@ -65,8 +65,9 @@ line in the same commit as the pin, not afterwards.
 **A bump also has to recheck `src/date-notes.ts`.** It is the one place that
 repeats engine logic: how `DateField` and `DateParser` find a date in a line,
 to point out filters read differently from how they are written (`due by
-friday` is one day). If those two files changed, compare them by hand; what
-the tests catch is in CONTRIBUTING.md, same section.
+friday` is one day). `npm test` fails when one of those two files has changed:
+compare the change by hand first, then update the value in the test. See
+CONTRIBUTING.md, same section.
 
 ## Hard rules
 

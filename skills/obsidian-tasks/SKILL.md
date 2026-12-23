@@ -48,7 +48,7 @@ as in Obsidian, with search text unquoted. In addition:
 - **Dates are relative to the server's clock**: `today`, `tomorrow`,
   `this week`, `last week`, `7 days ago` and `next month` all work.
 - **Dates take only `before`, `after`, `on`, `on or before` and
-  `on or after`.** Other words are ignored: `due by friday` and
+  `on or after`** (or `in` for `on`). Other words are ignored: `due by friday` and
   `due within 7 days` match a single day. For the next 7 days, use two
   lines, `due on or after today` and `due before in 7 days`.
 - **`not done` includes tasks in progress and on hold.** Add
@@ -186,7 +186,9 @@ vault and says in words what the query will do.
   not match what the user asked, correct the query rather than the answer.
 - **A note about date filters** means the engine read a date differently
   from how you wrote it. Unless that reading is what the user asked for,
-  rewrite the line and run the query again before answering.
+  rewrite the line and run the query again before answering. If the note
+  says that the line is in the vault's global query, leave it: the result is
+  what Obsidian shows. Tell the user, who can change it in Obsidian.
 - **A note about quotation marks** after an empty result means the search
   text was quoted. Run the query again without the quotes.
 

@@ -147,7 +147,10 @@ on the one day a week from now, and `due 2026-12-01 to 2026-12-31` is due on the
 1st. Obsidian does the same, so the result stays as it is and this is not an
 error. But the answer has a note that names the ignored words and says how the
 engine reads the line (`src/date-notes.ts`). The note appears with matches too,
-because a list that is too short is harder to notice than an empty one.
+because a list that is too short is harder to notice than an empty one. A line
+from the vault's global query is named as such: the caller did not write it, and
+advice to rewrite it would only lead to `ignore global query` and to tasks that
+Obsidian does not show.
 
 The engine does not tell which words it used, so this file repeats a small part
 of its date parsing. That goes against the idea of this project, and is

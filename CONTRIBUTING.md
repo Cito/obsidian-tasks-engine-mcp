@@ -169,19 +169,14 @@ in the order the damage would occur:
 4. **"Date filters read differently"** in `tests/selftest.ts` holds
    `src/date-notes.ts` against the engine. That file repeats how the engine
    finds a date in a line, because the engine does not tell. The check fails
-   when the engine reads one of the listed lines in a new way, or when a date
-   filter in the engine's own documentation gets a note.
+   when `DateField.ts` or `DateParser.ts` has changed at all, when the engine
+   reads one of the listed lines in a new way, or when a date filter in the
+   engine's own documentation gets a note.
 
-The fourth does not see everything, so look at what the bump changed there:
-
-```bash
-git diff --submodule=diff -- vendor/obsidian-tasks | grep -E '^diff .*/src/.*(DateField|DateParser|FilterParser|BooleanPreprocessor)'
-```
-
-If that prints anything, compare the change with `usedText()` in
-`src/date-notes.ts`. If the engine now rejects such lines or understands them,
-remove the note for them. The same goes for a new version of `chrono-node`,
-which does the actual date parsing.
+If the fourth fails because a file has changed, compare the change with
+`src/date-notes.ts` before you enter the new value in the test. If the engine
+now rejects such lines or understands them, remove the note for them. The same
+goes for a new version of `chrono-node`, which does the actual date parsing.
 
 One more is a report rather than a tripwire: `npm run typecheck` prints how
 many type errors the vendor tree has against our shim. The number only means

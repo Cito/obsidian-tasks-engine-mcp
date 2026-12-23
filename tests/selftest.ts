@@ -11,15 +11,19 @@
 import '../src/bootstrap';
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { dateNotes } from '../src/date-notes';
 import { explainOnly, runQuery, withoutSortKey, type QueryOutcome } from '../src/engine';
 import { checkVault, RULES } from '../src/invariants';
 import { report } from '../src/mcp';
 import { isInside, vaultRelative } from '../src/paths';
+import { fieldCreators } from '../vendor/obsidian-tasks/src/Query/FilterParser';
+import { Query } from '../vendor/obsidian-tasks/src/Query/Query';
 
 // The build output lives in dist/, so go one level up from the bundle.
 const vault = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'tests', 'fixture-vault');
@@ -1253,6 +1257,23 @@ console.log('\nThe version in the README');
  */
 console.log('\nDate filters read differently');
 {
+    // The two files it repeats. If one of these fails, compare the change with
+    // `usedText()` and `problemWith()`, then enter the new value here.
+    const engine = resolve(vault, '..', '..', 'vendor', 'obsidian-tasks');
+    for (const [file, expected] of [
+        ['src/Query/Filter/DateField.ts', '1c5462ca0c824a31'],
+        ['src/DateTime/DateParser.ts', '2dd3e91d46db90be'],
+    ]) {
+        // Without carriage returns: git may add them on Windows.
+        const text = readFileSync(join(engine, file), 'utf8').replace(/\r/g, '');
+        const actual = createHash('sha256').update(text).digest('hex').slice(0, 16);
+        check(
+            `${file} is the version src/date-notes.ts was written against`,
+            actual === expected,
+            `now ${actual}: compare the change with src/date-notes.ts, then update the value in this test`,
+        );
+    }
+
     // The line, what the note says, and how the engine has to read the line
     // for that note to be true.
     const noted: [string, string, string][] = [
@@ -1270,6 +1291,17 @@ console.log('\nDate filters read differently');
         ['due within 7 days', '`within 7 days` is taken as a single day', 'due date is on'],
         ['due in the next 7 days', '`next 7 days` is taken as a single day', 'due date is on'],
         ['done last 7 days', '`last 7 days` is taken as a single day', 'done date is on'],
+        ['done in the last 24 hours', '`last 24 hours` is taken as a single day', 'done date is on'],
+        ['due for a week', '`for a week` is taken as a single day', 'due date is on'],
+        ['due monday and friday', '`and` is ignored', 'due date is between'],
+        ['due 2026-12-01, 2026-12-15', '`,` is ignored', 'due date is between: 2026-12-01'],
+        ['due until 2026-12-01 2026-12-31', '`until` is ignored', 'due date is between: 2026-12-01'],
+        ['due 2026-12-01 2026-12-10 2026-12-31', '`2026-12-31` is ignored', 'due date is between: 2026-12-01'],
+        ['due 2026-12-01 2026-12-10 to 2026-12-31', 'only `2026-12-01` and the date after it', 'due date is between: 2026-12-01'],
+        ['due by 2026-12-01 or so', '`by` and `or so` are ignored', 'due date is on 2026-12-01'],
+        ['due 2001-01-01 (Monday)', '`(Monday)` is taken as a second date', 'due date is between: 2001-01-01'],
+        ['due only 2026-12-24', 'of `only`, only `on` is used', 'due date is on 2026-12-24'],
+        ['due this weekend', 'of `this weekend`, only `this week` is used', 'due date is between'],
         ['due This Week', '`This Week` is taken as a single day', 'due date is on'],
         ['due December 2026', '`December 2026` is taken as a single day', 'due date is on 2026-12-01'],
         ['due after December 2026', '`December 2026` is taken as a single day', 'due date is after 2026-12-01'],
@@ -1286,7 +1318,8 @@ console.log('\nDate filters read differently');
 
     const plain = [
         'due tomorrow',
-        'due on 2026-12-24 (Thursday)',
+        'due the 2026-12-24',
+        'due `2026-12-24`',
         'due on Friday, 25 December 2026',
         'due in 7 days',
         'due before in 7 days',
@@ -1295,7 +1328,11 @@ console.log('\nDate filters read differently');
         'due 2026-12',
         'due 2026-12-01 2026-12-31',
         'due between 2026-12-01 and 2026-12-31',
+        'due from 2026-12-01 until 2026-12-31',
         'due today or tomorrow',
+        'due today and tomorrow',
+        'done after last 7 days',
+        'done 2 hours ago',
         'due date is invalid',
         'no due date',
         'description includes (due by friday)',
@@ -1313,33 +1350,90 @@ console.log('\nDate filters read differently');
         JSON.stringify(combined.dateNotes),
     );
 
-    // The engine's own documentation comes with the submodule, so whatever
-    // date syntax a bump brings is in here too — and must not get a note.
-    const docs = resolve(vault, '..', '..', 'vendor', 'obsidian-tasks', 'docs');
+    // Lines from the vault's settings: the caller did not write them.
+    const temporary = mkdtempSync(join(tmpdir(), 'tasks-dates-'));
+    try {
+        const settingsDir = join(temporary, '.obsidian', 'plugins', 'obsidian-tasks-plugin');
+        mkdirSync(settingsDir, { recursive: true });
+        writeFileSync(
+            join(settingsDir, 'data.json'),
+            JSON.stringify({ globalQuery: 'due by friday', presets: { soon: 'due within 7 days' } }),
+        );
+        writeFileSync(join(temporary, 'List.md'), '- [ ] something\n');
+
+        const inherited = await runQuery([temporary], 'not done');
+        check(
+            "a line of the vault's global query is marked as such",
+            inherited.dateNotes.length === 1 && inherited.dateNotes[0].fromGlobalQuery,
+            JSON.stringify(inherited.dateNotes),
+        );
+        const said = report(inherited, false, 'not done', undefined);
+        check(
+            'and the caller is not told to rewrite it',
+            said.includes("The vault's global query") && !said.includes('rewrite them'),
+            said,
+        );
+        const ignoring = await explainOnly([temporary], 'ignore global query\nnot done');
+        check('no note on a global query that is not in force', ignoring.dateNotes.length === 0);
+
+        const preset = await explainOnly([temporary], 'ignore global query\npreset soon');
+        check(
+            'a line from a preset names the preset',
+            preset.dateNotes.length === 1 &&
+                preset.dateNotes[0].expandedFrom === 'preset soon' &&
+                !preset.dateNotes[0].fromGlobalQuery,
+            JSON.stringify(preset.dateNotes),
+        );
+    } finally {
+        rmSync(temporary, { recursive: true, force: true });
+    }
+
+    // A mistake in the notes must not cost the result, nor go unsaid.
+    const query = new Query('due tomorrow');
+    fieldCreators.unshift(() => {
+        throw new Error('broken on purpose');
+    });
+    try {
+        const notes = dateNotes(query, query);
+        check(
+            'a check that fails is reported as a note, not as an error',
+            notes.length === 1 && notes[0].problem.includes('could not check'),
+            JSON.stringify(notes),
+        );
+    } finally {
+        fieldCreators.shift();
+    }
+
+    // The engine's own documentation comes with the submodule, so date syntax
+    // that a bump brings is in here too — and must not get a note. Taken are
+    // whole lines and `inline code`, as far as they run as a filter.
     const documented = new Set<string>();
-    for (const name of readdirSync(docs, { recursive: true, encoding: 'utf8' })) {
+    for (const name of readdirSync(join(engine, 'docs'), { recursive: true, encoding: 'utf8' })) {
         if (!name.endsWith('.md')) continue;
-        for (const line of readFileSync(join(docs, name), 'utf8').split('\n')) {
-            // ` =>` ends a line of an explanation; what precedes it is the filter.
-            const filter = line.trim().replace(/ =>$/, '');
-            // The line below that is the engine's own wording, not a query.
-            if (/ date is (?:on|before|after|between)\b/.test(filter)) continue;
-            if (/^\W*(?:NOT \W*)?(?:due|done|scheduled|starts|happens|created|cancelled) /.test(filter)) {
-                documented.add(filter);
+        for (const line of readFileSync(join(engine, 'docs', name), 'utf8').split('\n')) {
+            const inline = [...line.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
+            for (const text of [line, ...inline]) {
+                // ` =>` ends a line of an explanation; what precedes it is the filter.
+                const filter = text.trim().replace(/ =>$/, '');
+                // The line below that is the engine's own wording, not a query.
+                if (/ date is (?:on|before|after|between)\b/.test(filter)) continue;
+                if (/^[("[{]*(?:NOT [("[{]*)?(?:due|done|scheduled|starts|happens|created|cancelled) /.test(filter)) {
+                    documented.add(filter);
+                }
             }
         }
     }
     let understood = 0;
     const wronglyNoted: string[] = [];
     for (const line of documented) {
-        const { error, dateNotes } = await explainOnly([vault], line);
+        const { error, dateNotes: notes } = await explainOnly([vault], line);
         if (error !== null) continue;
         understood++;
-        for (const note of dateNotes) wronglyNoted.push(`${note.instruction}: ${note.problem}`);
+        for (const note of notes) wronglyNoted.push(`${note.instruction}: ${note.problem}`);
     }
     check(
         `no note on the date filters in the engine's documentation (${understood})`,
-        understood > 30 && wronglyNoted.length === 0,
+        understood > 50 && wronglyNoted.length === 0,
         wronglyNoted.join('\n') || `only ${understood} found`,
     );
 }

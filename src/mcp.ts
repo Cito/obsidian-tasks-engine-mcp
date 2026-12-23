@@ -121,7 +121,7 @@ export function createServer(config: ServerConfig): McpServer {
                 'operands of a boolean expression, such as ' +
                 '`(not done) AND (due before tomorrow)`, and inside `regex matches /…/`.\n\n' +
                 'Dates take only the keywords `before`, `after`, `on`, `on or before` and ' +
-                '`on or after`. Other words are ignored: `due by friday` and `due within 7 days` ' +
+                '`on or after` (or `in` for `on`). Other words are ignored: `due by friday` and `due within 7 days` ' +
                 'match a single day. For the next 7 days, use two lines: `due on or after today` ' +
                 'and `due before in 7 days`.\n\n' +
                 'Each task is followed by the note and heading it is in, `(Note > Heading)`, as in ' +
@@ -236,7 +236,9 @@ export function createServer(config: ServerConfig): McpServer {
                 });
                 const parts = error ? [`## Lines not understood\n\n${error}`] : ['## Every line understood'];
                 if (dateNotes.length > 0) {
-                    if (!error) parts[0] = '## Every line accepted, but not every date as written';
+                    if (!error && dateNotes.some((note) => !note.fromGlobalQuery)) {
+                        parts[0] = '## Every line accepted, but not every date as written';
+                    }
                     parts.push(dateNotice(dateNotes));
                 }
                 parts.push(`## Explanation\n\n${explanation}`, describeSettings(settings));
@@ -389,18 +391,38 @@ function limitNotice(notShown: number, limit: number, requested: number | undefi
  * harder to notice than an empty one.
  */
 function dateNotice(notes: DateNote[]): string {
-    const lines = notes.map(
-        ({ instruction, problem, reading }) =>
-            `> - \`${instruction}\`: ${problem}. The engine reads this as: ${reading}.`,
-    );
-    return (
-        '> **Note:** The Tasks engine, here as in Obsidian, reads these date filters differently from how they ' +
-        `are written:\n>\n${lines.join('\n')}\n>\n` +
-        '> If that is not what was meant, rewrite them. The only keywords are `before`, `after`, `on`, ' +
-        '`on or before` and `on or after`. A period is two dates (`due 2026-12-01 2026-12-31`), a month ' +
-        '(`due 2026-12`), `this week` and the like in lower case, or two lines (`due on or after today`, ' +
-        '`due before in 7 days`).'
-    );
+    const list = (some: DateNote[]) =>
+        some
+            .map(({ instruction, problem, reading, expandedFrom, fromGlobalQuery }) => {
+                const origin = expandedFrom && !fromGlobalQuery ? ` (from \`${expandedFrom}\`)` : '';
+                return `> - \`${instruction}\`${origin}: ${problem}. The engine reads this as: ${reading}.`;
+            })
+            .join('\n');
+    const own = notes.filter((note) => !note.fromGlobalQuery);
+    const global = notes.filter((note) => note.fromGlobalQuery);
+
+    const parts: string[] = [];
+    if (own.length > 0) {
+        parts.push(
+            '> **Note:** The Tasks engine, here as in Obsidian, reads these date filters differently from how they ' +
+                `are written:\n>\n${list(own)}\n>\n` +
+                '> If that is not what was meant, rewrite them. The only keywords are `before`, `after`, `on`, ' +
+                '`on or before` and `on or after` (or `in` for `on`). A period is two dates ' +
+                '(`due 2026-12-01 2026-12-31`), a month (`due 2026-12`), `this week` and the like in lower case, ' +
+                'or two lines (`due on or after today`, `due before in 7 days`).',
+        );
+    }
+    if (global.length > 0) {
+        // Not the caller's lines: advice to rewrite them would only lead to
+        // `ignore global query`, and to tasks that Obsidian does not show.
+        parts.push(
+            "> **Note:** The vault's global query, which Obsidian adds to every query, has date filters that the " +
+                `engine reads differently from how they are written:\n>\n${list(global)}\n>\n` +
+                '> The result is still what Obsidian shows. The global query can only be changed in the settings of ' +
+                'the Tasks plugin, so leave it in force and tell the user.',
+        );
+    }
+    return parts.join('\n\n');
 }
 
 /**
