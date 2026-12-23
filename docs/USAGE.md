@@ -97,6 +97,19 @@ stand for the query's own note, such as `{{query.file.folder}}` or
 `preset this_folder`, are an error here. Name the note or folder instead, for
 example `path includes Projects/`.
 
+### Dates that are not read as written
+
+The engine looks for a date in a line and ignores words it does not know. So
+`due by friday` matches only tasks due on Friday itself, and `due within 7 days`
+only those due on that one day. Obsidian does the same without a word; the
+server returns the same tasks, but adds a note that says how the line was read.
+For a period, write two lines:
+
+```
+due on or after today
+due before in 7 days
+```
+
 ### Two tasks with the same text
 
 The note name matters most when the task text alone is ambiguous. Say you are

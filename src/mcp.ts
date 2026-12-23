@@ -21,6 +21,7 @@ import { z } from 'zod';
 
 import { resolve } from 'node:path';
 
+import type { DateNote } from './date-notes';
 import { explainOnly, runQuery, type QueryOutcome } from './engine';
 import { redactPaths } from './paths';
 import { quickReference } from './quick-reference';
@@ -119,6 +120,10 @@ export function createServer(config: ServerConfig): McpServer {
                 'quotation marks and therefore finds nothing. Quotes belong only around the ' +
                 'operands of a boolean expression, such as ' +
                 '`(not done) AND (due before tomorrow)`, and inside `regex matches /…/`.\n\n' +
+                'Dates take only the keywords `before`, `after`, `on`, `on or before` and ' +
+                '`on or after` (or `in` for `on`). Other words are ignored: `due by friday` and `due within 7 days` ' +
+                'match a single day. For the next 7 days, use two lines: `due on or after today` ' +
+                'and `due before in 7 days`.\n\n' +
                 'Each task is followed by the note and heading it is in, `(Note > Heading)`, as in ' +
                 'Obsidian. `hide backlink` leaves that out.\n\n' +
                 'With `show tree`, each task is followed by the list items nested under it — ' +
@@ -225,11 +230,17 @@ export function createServer(config: ServerConfig): McpServer {
             if (refused) return fail(refused);
 
             try {
-                const { error, explanation, settings } = await explainOnly(roots, filters, {
+                const { error, explanation, dateNotes, settings } = await explainOnly(roots, filters, {
                     scope: defaultScope,
                     enableJs: config.enableJs,
                 });
                 const parts = error ? [`## Lines not understood\n\n${error}`] : ['## Every line understood'];
+                if (dateNotes.length > 0) {
+                    if (!error && dateNotes.some((note) => !note.fromGlobalQuery)) {
+                        parts[0] = '## Every line accepted, but not every date as written';
+                    }
+                    parts.push(dateNotice(dateNotes));
+                }
                 parts.push(`## Explanation\n\n${explanation}`, describeSettings(settings));
                 return { content: [{ type: 'text' as const, text: parts.join('\n\n') }], isError: error !== null };
             } catch (error) {
@@ -328,6 +339,7 @@ export function report(
     const limitNote = cut > 0 ? ` (${outcome.matchedBeforeLimit} before \`limit\`, ${cut} cut off)` : '';
     parts.push(`## Matches: ${outcome.matched} of ${outcome.total} tasks${limitNote}`);
     if (outcome.addedLimit !== null) parts.push(limitNotice(cut, outcome.addedLimit, requestedLimit));
+    if (outcome.dateNotes.length > 0) parts.push(dateNotice(outcome.dateNotes));
     // `limit 0` is how a caller counts without receiving task text; then
     // nothing is shown although tasks matched, and the line must not say
     // otherwise.
@@ -371,6 +383,46 @@ function limitNotice(notShown: number, limit: number, requested: number | undefi
         `> **Note:** ${notShown} further ${notShown === 1 ? 'task' : 'tasks'} not shown. ${why} ` +
         'This is not the complete result. To see more, narrow the query or set a higher `limit`.'
     );
+}
+
+/**
+ * Says which date filters the engine read differently from how they are
+ * written. Shown with matches as well as without: a list that is too short is
+ * harder to notice than an empty one.
+ */
+function dateNotice(notes: DateNote[]): string {
+    const list = (some: DateNote[]) =>
+        some
+            .map(({ instruction, problem, reading, expandedFrom, fromGlobalQuery }) => {
+                const origin = expandedFrom && !fromGlobalQuery ? ` (from \`${expandedFrom}\`)` : '';
+                return `> - \`${instruction}\`${origin}: ${problem}. The engine reads this as: ${reading}.`;
+            })
+            .join('\n');
+    const own = notes.filter((note) => !note.fromGlobalQuery);
+    const global = notes.filter((note) => note.fromGlobalQuery);
+
+    const parts: string[] = [];
+    if (own.length > 0) {
+        parts.push(
+            '> **Note:** The Tasks engine, here as in Obsidian, reads these date filters differently from how they ' +
+                `are written:\n>\n${list(own)}\n>\n` +
+                '> If that is not what was meant, rewrite them. The only keywords are `before`, `after`, `on`, ' +
+                '`on or before` and `on or after` (or `in` for `on`). A period is two dates ' +
+                '(`due 2026-12-01 2026-12-31`), a month (`due 2026-12`), `this week` and the like in lower case, ' +
+                'or two lines (`due on or after today`, `due before in 7 days`).',
+        );
+    }
+    if (global.length > 0) {
+        // Not the caller's lines: advice to rewrite them would only lead to
+        // `ignore global query`, and to tasks that Obsidian does not show.
+        parts.push(
+            "> **Note:** The vault's global query, which Obsidian adds to every query, has date filters that the " +
+                `engine reads differently from how they are written:\n>\n${list(global)}\n>\n` +
+                '> The result is still what Obsidian shows. The global query can only be changed in the settings of ' +
+                'the Tasks plugin, so leave it in force and tell the user.',
+        );
+    }
+    return parts.join('\n\n');
 }
 
 /**

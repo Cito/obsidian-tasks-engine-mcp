@@ -154,7 +154,7 @@ the README matches the submodule again. That is deliberate: the README says
 what the code was tested against, and a stale claim there is worse than
 none.
 
-Three tripwires stand between a bump and a silent regression, and they fail
+Four tripwires stand between a bump and a silent regression, and they fail
 in the order the damage would occur:
 
 1. **The build** fails with "No matching export … 'obsidian'" if a vendor
@@ -166,14 +166,25 @@ in the order the damage would occur:
    as a mismatch rather than as wrong query results.
 3. **`examples/*.txt`** are parsed by the self-check, so a query instruction
    that upstream renames or drops is reported as an unparsed line.
+4. **"Date filters read differently"** in `tests/selftest.ts` holds
+   `src/date-notes.ts` against the engine. That file repeats how the engine
+   finds a date in a line, because the engine does not tell. The check fails
+   when `DateField.ts` or `DateParser.ts` has changed at all, when the engine
+   reads one of the listed lines in a new way, or when a date filter in the
+   engine's own documentation gets a note.
 
-A fourth is a report rather than a tripwire: `npm run typecheck` prints how
+If the fourth fails because a file has changed, compare the change with
+`src/date-notes.ts` before you enter the new value in the test. If the engine
+now rejects such lines or understands them, remove the note for them. The same
+goes for a new version of `chrono-node`, which does the actual date parsing.
+
+One more is a report rather than a tripwire: `npm run typecheck` prints how
 many type errors the vendor tree has against our shim. The number only means
 something as a difference — if a bump moves it, upstream has started using a
 part of the `obsidian` API the shim does not describe. Worth a look at
 `npm run typecheck -- --vendor` before assuming it is cosmetic.
 
-What none of them covers is a change in what a filter *means* while its
+What none of them covers, dates aside, is a change in what a filter *means* while its
 spelling stays the same. That is why the run against a real vault is in the
 list: the invariants do not know the expected result and therefore survive
 any bump.
