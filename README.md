@@ -6,7 +6,7 @@
 with the plugin's own engine.**
 
 [![CI](https://github.com/Cito/obsidian-tasks-engine-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Cito/obsidian-tasks-engine-mcp/actions/workflows/ci.yml)
-[![Obsidian Tasks 8.7.0](https://img.shields.io/badge/Obsidian%20Tasks-8.7.0-7C3AED?logo=obsidian&logoColor=white)](https://github.com/obsidian-tasks-group/obsidian-tasks)
+[![Obsidian Tasks 8.8.1](https://img.shields.io/badge/Obsidian%20Tasks-8.8.1-7C3AED?logo=obsidian&logoColor=white)](https://github.com/obsidian-tasks-group/obsidian-tasks)
 [![MCP](https://img.shields.io/badge/MCP-stdio%20%7C%20HTTP-111111?logo=modelcontextprotocol&logoColor=white)](https://modelcontextprotocol.io)
 [![Node.js ≥ 22.12](https://img.shields.io/badge/Node.js-%E2%89%A5%2022.12-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/github/license/Cito/obsidian-tasks-engine-mcp)](LICENSE)
@@ -132,7 +132,7 @@ Please report security problems privately, as described in
 | [docs/TODO.md](docs/TODO.md) | open items |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | how to work on the code |
 
-Built and tested against **obsidian-tasks 8.7.0**.
+Built and tested against **obsidian-tasks 8.8.1**.
 
 ## Acknowledgements
 

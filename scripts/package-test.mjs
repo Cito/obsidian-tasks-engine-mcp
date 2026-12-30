@@ -72,7 +72,8 @@ try {
     console.log('The packed package');
     const packed = npm(['pack', resolve(root, 'package'), '--pack-destination', work, '--json'], root);
     if (packed.status !== 0) throw new Error(`npm pack failed:\n${packed.stderr}`);
-    const [info] = JSON.parse(packed.stdout);
+    // A list up to npm 11, an object keyed by package name from npm 12 on.
+    const [info] = Object.values(JSON.parse(packed.stdout));
     const tarball = join(work, info.filename);
 
     const files = info.files.map((file) => file.path).sort();
